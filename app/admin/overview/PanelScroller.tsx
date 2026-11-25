@@ -22,7 +22,11 @@ export default function PanelScroller({ children }: { children: React.ReactNode 
       const h = window.innerHeight;
       // 视口偶尔会短暂读成 0（还没布局完），这时候算出来是错的，跳过等下一次回调
       if (!h) return;
-      const top = el!.getBoundingClientRect().top + window.scrollY;
+      // 手机上展开的面板是 position:fixed 浮着的（lib/adminMobile.ts），它跟着视口走、
+      // 不跟页面滚 —— 这时再加 scrollY，页面往下滚过一点清单就被压矮一截
+      const fixed = el!.closest("#resource-panel") as HTMLElement | null;
+      const inFixed = !!fixed && getComputedStyle(fixed).position === "fixed";
+      const top = el!.getBoundingClientRect().top + (inFixed ? 0 : window.scrollY);
       el!.style.maxHeight = `${Math.max(200, h - top - 10)}px`;
     }
     fit();
@@ -30,6 +34,10 @@ export default function PanelScroller({ children }: { children: React.ReactNode 
     // 高度变化时 resize 不会触发，而且程序化改视口尺寸也可能不发 resize
     const ro = new ResizeObserver(fit);
     ro.observe(document.documentElement);
+    // 光盯整页不够：收起筛选时清单往上挪了，可整页高度是日历撑的、一点没变，
+    // 观察器不响，清单还是展开时算的那个矮高度，底下空出一大截。
+    // 所以把清单上面的兄弟（标题、报错、筛选条）也盯上 —— 它们一变高矮就重算
+    for (let sib = el.previousElementSibling; sib; sib = sib.previousElementSibling) ro.observe(sib);
     return () => ro.disconnect();
   }, []);
 

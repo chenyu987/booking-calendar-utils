@@ -1336,3 +1336,21 @@ test.describe("实时更新", () => {
     await expect(seg).toContainText("locbm", { timeout: 5000 });
   });
 });
+
+test("资源清单：收起筛选后清单跟着长高，底下不留空", async ({ page }) => {
+  // 先让筛选是展开的（默认收起）
+  await page.context().addCookies([{ name: "resource_filters_collapsed", value: "0", url: "http://127.0.0.1:3100" }]);
+  await gotoOverview(page);
+  const list = page.locator(".panel-scroll");
+  // 清单的 maxHeight 应该正好撑到视口底下 10px 处
+  const gap = () =>
+    list.evaluate((el) => {
+      const max = parseFloat((el as HTMLElement).style.maxHeight);
+      return Math.round(window.innerHeight - 10 - (el.getBoundingClientRect().top + max));
+    });
+  await expect.poll(gap).toBe(0);
+  await page.getByTitle("收起筛选").click();
+  await expect(page.getByTitle("展开筛选")).toBeVisible();
+  // 之前：整页高度没变 → 没重算 → maxHeight 停在展开时的矮值，底下空一截（gap ≈ 筛选表单的高度）
+  await expect.poll(gap).toBe(0);
+});
