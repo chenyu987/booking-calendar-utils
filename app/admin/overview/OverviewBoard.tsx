@@ -331,7 +331,8 @@ export default function OverviewBoard({
 
 function Stat({ label, value, highlight }: { label: string; value: string; highlight?: boolean }) {
   return (
-    <div>
+    // ov-foldable：标题旁「筛选」收起时跟筛选、图例一起藏掉（FiltersToggle）
+    <div className="ov-foldable">
       <div style={{ fontSize: 12, color: "var(--text-faint)" }}>{label}</div>
       <div
         style={{

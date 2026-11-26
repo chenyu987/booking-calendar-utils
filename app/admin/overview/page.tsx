@@ -20,7 +20,8 @@ import { BETA_FRAME_COLOR, adminColor } from "@/lib/orderFrame";
 import { statusColor, STATUS_LABELS } from "@/lib/orderStatus";
 import OverviewBoard from "./OverviewBoard";
 import OverviewFilters from "./OverviewFilters";
-import { overviewHref, parseOverviewQuery } from "@/lib/overviewQuery";
+import FiltersToggle from "./FiltersToggle";
+import { OVERVIEW_FILTERS_COOKIE, ZOOM_SLOT_ID, overviewHref, parseOverviewQuery } from "@/lib/overviewQuery";
 import { seasonOrdersQuery, resourcesQuery } from "@/lib/overviewData";
 import { parseSeasonKey, seasonOf, seasonsBetween, type Season } from "@/lib/season";
 import { pageTitleStyle, selectStyle } from "@/lib/adminStyles";
@@ -186,6 +187,17 @@ export default async function OverviewPage(
       <div style={{ display: "flex", alignItems: "baseline", gap: 16, flexWrap: "wrap" }}>
         <h1 style={pageTitleStyle}>排期总览</h1>
         <AdminSwitcher admins={admins} currentId={currentAdmin?.id ?? null} />
+        {/* 「筛选」和缩放包成一组：手机上标题行放不下，换行时两个一起换，不拆开 */}
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 12 }}>
+          {/* 收起下面的统计、筛选和图例（手机上它们占大半屏）。初始值服务端读 cookie，首屏不闪 */}
+          <FiltersToggle
+            initialCollapsed={(await cookies()).get(OVERVIEW_FILTERS_COOKIE)?.value === "1"}
+            admins={admins}
+            itemMode={itemMode}
+          />
+          {/* 缩放下拉的位置，ZoomableCalendar portal 进来。紧挨着「筛选」：下面那排收起来它还在 */}
+          <span id={ZOOM_SLOT_ID} />
+        </span>
       </div>
 
       {error && <p style={{ color: "crimson" }}>{error.message}</p>}
@@ -352,7 +364,7 @@ export default async function OverviewPage(
           />
         }
         legend={
-        <div key="legend" style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+        <div key="legend" className="ov-foldable" style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
           {Object.entries(STATUS_LABELS).map(([key, label]) => {
             const c = statusColor(key);
             return (

@@ -1354,3 +1354,26 @@ test("资源清单：收起筛选后清单跟着长高，底下不留空", async
   // 之前：整页高度没变 → 没重算 → maxHeight 停在展开时的矮值，底下空一截（gap ≈ 筛选表单的高度）
   await expect.poll(gap).toBe(0);
 });
+
+// 日历一直长到窗口底下，像 Google Sheet（2026-11-26 用户要的）。这件事栽过好几回：
+// 上面那一坨变矮了（收起筛选、报错消失…）没人叫日历重算，底下白空一截。
+// 重算时机统一在 fillViewport.ts，这里把会变的情况挨个走一遍，每一步都量底边
+test("排期总览：日历底边一直贴着窗口底，收起 / 展开筛选、改窗口大小都不留空", async ({ page }) => {
+  await gotoOverview(page);
+  const gap = () =>
+    page.locator(".cal-scroll").evaluate((el) => Math.round(window.innerHeight - el.getBoundingClientRect().bottom));
+  // 底下只留 FILL_BOTTOM_GAP（10）那点
+  await expect.poll(gap).toBe(10);
+
+  // 标题旁「筛选」：统计 / 筛选 / 图例一起收起来，日历往上挪 —— 得跟着长高
+  await page.getByTitle("收起统计、筛选和图例").click();
+  await expect(page.getByTitle("展开统计、筛选和图例")).toBeVisible();
+  await expect.poll(gap).toBe(10);
+  await page.getByTitle("展开统计、筛选和图例").click();
+  await expect.poll(gap).toBe(10);
+
+  await page.setViewportSize({ width: 1600, height: 700 });
+  await expect.poll(gap).toBe(10);
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await expect.poll(gap).toBe(10);
+});

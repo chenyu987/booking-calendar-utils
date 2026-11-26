@@ -207,6 +207,7 @@ export default function BulkSelect() {
       {selected.length > 0 && (
         <div
           data-bulk-bar
+          className="top-pin"
           // 外层只管定位。**动画不要挂在这一层**——动画一旦被冻住（比如标签页
           // 在后台，浏览器会把 CSS 动画停在第一帧）或者被打断，这条就会卡在
           // 起始那 12px 的偏移上，位置就错了。定位和动画分开，位置永远是对的。

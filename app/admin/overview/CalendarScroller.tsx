@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { useScrollbarFade, scrollbarFadeCss } from "./ScrollbarFade";
 import { MOBILE_BREAKPOINT } from "@/lib/adminMobile";
+import { FILL_BOTTOM_GAP, watchFill } from "./fillViewport";
 
 const STORAGE_KEY = "overview-calendar-scroll";
 
@@ -48,41 +49,29 @@ export default function CalendarScroller({
     }
   }, []);
 
-  // 高度按"视口剩下多少"实时算，不写死：日历上面那一坨（标题/统计/筛选）的高度
-  // 会变（比如冒出报错信息），写死的话不是页面被撑出滚动条，就是白白浪费一截。
+  // 高度 = 一直长到窗口底下（像 Google Sheet，2026-11-26 用户要的：日历底下不许空一截）。
+  // 写的是 height 不是 maxHeight：单子少的时候框也撑到底，竖线、横滚动条都在窗口最下面，
+  // 不会在日历半截处收住。什么时候重算见 fillViewport.ts —— 别在这儿再自己挂监听
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    function fit() {
+    return watchFill(el, () => {
       const h = window.innerHeight;
       // 视口偶尔会短暂读成 0（还没布局完），这时候算出来是错的，跳过等下一次回调
       if (!h) return;
       if (window.innerWidth <= MOBILE_BREAKPOINT) {
         // 手机：上面的标题 / 筛选 / 图例就占了大半屏，按「视口剩下多少」算，日历只剩
-        // 底下一小截、再往下全是空白。所以手机上日历高 = 整个视口减掉吸顶的 ☰ 顶栏：
+        // 底下一小截。所以手机上日历高 = 整个视口减掉吸顶的 ☰ 顶栏：
         // 页面往下一推，筛选那些滑出去，日历正好铺满一屏。日历滚到顶再往上推，
         // 手势会接着传给页面（只挡了横向的 overscroll），筛选就回来了
         const bar = document.querySelector<HTMLElement>(".admin-topbar");
         const barH = bar ? bar.getBoundingClientRect().height : 0;
-        el!.style.maxHeight = `${Math.max(240, h - barH - 10)}px`;
+        el.style.height = `${Math.max(240, h - barH - FILL_BOTTOM_GAP)}px`;
         return;
       }
-      const top = el!.getBoundingClientRect().top + window.scrollY;
-      // 减掉的这点是 layout 底部内边距（8）+ 一点余量，别让整页被顶出滚动条
-      el!.style.maxHeight = `${Math.max(240, h - top - 10)}px`;
-    }
-    fit();
-    // 用 ResizeObserver 而不是 window 的 resize 事件：上面那块高度变了、或者
-    // 视口是被程序化改的时候，resize 事件不一定会发
-    const ro = new ResizeObserver(fit);
-    ro.observe(document.documentElement);
-    // 反过来也有 ResizeObserver 看不见的：手机浏览器的地址栏 / 底栏收起展开，
-    // 视口变高了但 <html> 本身的尺寸没变。这种只有 resize 事件会报
-    window.addEventListener("resize", fit);
-    return () => {
-      ro.disconnect();
-      window.removeEventListener("resize", fit);
-    };
+      const top = el.getBoundingClientRect().top + window.scrollY;
+      el.style.height = `${Math.max(240, h - top - FILL_BOTTOM_GAP)}px`;
+    });
   }, []);
 
   // 滚动条的淡出跟资源面板共用一份实现（ScrollbarFade），别再各写各的
@@ -122,8 +111,8 @@ export default function CalendarScroller({
         // <html> 上也设了一层兜底，但手势多半发生在鼠标悬在日历上的时候，
         // 这里挡住最直接。contain 保留自身的回弹手感，只是不把手势往外传。
         overscrollBehaviorX: "contain",
-        // 具体高度挂载后按视口算（见上面的 fit），这里给个兜底值防止首帧太高
-        maxHeight: "70vh",
+        // 具体高度挂载后按视口算（见上面的 watchFill），这里给个兜底值防止首帧太高
+        height: "70vh",
         // 不留 paddingBottom：横向滚动条本来就在容器内部，再垫一层等于内容和
         // 滚动条之间白空一条，纯浪费高度
         boxSizing: "border-box",

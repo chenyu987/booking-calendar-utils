@@ -462,6 +462,7 @@ export default function NewOrderSelector({
         createPortal(
           <div
             onClick={() => setFailed(null)}
+            className="top-pin"
             style={{
               position: "fixed",
               top: 16,

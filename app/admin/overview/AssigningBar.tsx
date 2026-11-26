@@ -64,6 +64,8 @@ export default function AssigningBar({
       // 只判断「有没有真条」的话，抢画的假状态一挂上就被立刻撤掉 ——
       // 等于换单的时候完全没有即时反馈，干等一次整页重渲染
       data-assign-bar={orderId}
+      // top-pin：手机上顶栏会盖住贴顶 8px 的东西，挪到顶栏下面（lib/adminMobile.ts）
+      className="top-pin assign-bar"
       data-instant={instant ? "1" : undefined}
       style={{
         position: "fixed",

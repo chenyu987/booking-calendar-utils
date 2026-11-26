@@ -96,7 +96,8 @@ test.describe("手机窄屏", () => {
     expect((await cal.boundingBox())!.y).toBeGreaterThan(844 * 0.3);
     // 原来按「视口减掉日历上面那一坨」算，手机上只剩 240 那条下限，底下大半屏空着。
     // 现在上限 = 视口减掉吸顶的顶栏：页面一推过筛选，日历正好铺满一屏
-    const maxH = () => cal.evaluate((el) => parseFloat(getComputedStyle(el).maxHeight));
+    // 是 height 不是 maxHeight：单子少也撑到底（fillViewport.ts）
+    const maxH = () => cal.evaluate((el) => parseFloat(getComputedStyle(el).height));
     await expect.poll(maxH).toBeGreaterThanOrEqual(844 - bar.height - 10);
     await expect.poll(maxH).toBeLessThanOrEqual(844 - bar.height);
     // 地址栏收起 / 展开这种只改视口高度的，也得跟着重算

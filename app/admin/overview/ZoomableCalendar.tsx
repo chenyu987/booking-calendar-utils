@@ -1,19 +1,23 @@
 "use client";
 
 import { useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import CalendarScroller from "./CalendarScroller";
 import OutsideRail from "./OutsideRail";
 import { ZoomSelect } from "../ZoomSelect";
+import { ZOOM_SLOT_ID } from "@/lib/overviewQuery";
 import { widthForBandDays, clampBandDays, SCROLLBAR_ALLOWANCE } from "@/lib/bandDays";
 
 
 // 纯前端缩放，跟 Google Sheet 右下角调百分比一个作用：订单多的时候缩小看全局。
 //
-// 这个组件把顶部工具栏（统计数字 + 状态图例）和资源面板一起收下来当 props，
-// 是为了把缩放下拉框塞进统计那一行——缩放状态在客户端，统计行是服务端渲染的，
-// 两边要挤在同一行就必须由同一个客户端组件来渲染。这样缩放不再自己占一行，
-// 下面整块往上移一行。传进来的还是 Server Component，只是当 children 用。
+// 这个组件把顶部工具栏（统计数字 + 筛选 + 状态图例）和资源面板一起收下来当 props，
+// 传进来的还是 Server Component，只是当 children 用。
+//
+// 缩放下拉在标题那一行、「筛选」开关旁边（2026-11-26 用户要的：工具栏整个能收起来，
+// 缩放不能跟着收）。缩放状态在这儿，标题行是服务端画的，所以 portal 进标题行留的那个空位
+// （page.tsx 的 ZOOM_SLOT_ID）。首屏 hydrate 之前那一下没有下拉，不影响别的东西的位置。
 //
 // 另外注意层级：滚动容器在 zoom 的**外面**。CSS zoom 会把里面所有尺寸一起缩，
 // 放里面的话缩到 90% 时容器高度也跟着缩 10%，框就填不满屏幕了。
@@ -74,6 +78,10 @@ export default function ZoomableCalendar({
   }, []);
 
 
+  // 标题行里给缩放下拉留的空位。effect 里找：服务端和客户端第一次渲染都不画，不会 hydration 不匹配
+  const [zoomSlot, setZoomSlot] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => setZoomSlot(document.getElementById(ZOOM_SLOT_ID)), []);
+
   const scale = zoom / 100;
   const days = clampBandDays(preview ?? bandDays);
 
@@ -127,8 +135,8 @@ export default function ZoomableCalendar({
         }}
       >
         {toolbar}
-        <ZoomSelect value={zoom} onChange={setZoom} />
       </div>
+      {zoomSlot && createPortal(<ZoomSelect value={zoom} onChange={setZoom} />, zoomSlot)}
 
       <div ref={rowRef} style={{ display: "flex", gap: 0, alignItems: "flex-start" }}>
         {panel}

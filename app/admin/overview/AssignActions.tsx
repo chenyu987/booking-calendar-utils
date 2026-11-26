@@ -67,6 +67,7 @@ export function useAssignCall() {
 export function ErrorToast({ message, onClose }: { message: string; onClose: () => void }) {
   return (
     <div
+      className="top-pin"
       style={{
         position: "fixed",
         top: 8,

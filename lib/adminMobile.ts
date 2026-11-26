@@ -36,5 +36,14 @@ export const ADMIN_MOBILE_CSS = [
   "#resource-panel[data-expanded]{position:fixed;top:45px;left:0;bottom:0;z-index:800;" +
     "width:min(320px,88vw)!important;margin:0!important;padding:10px;box-sizing:border-box;" +
     "overflow-y:auto;background:var(--bg);border-right:1px solid var(--border);box-shadow:4px 0 16px rgba(0,0,0,.15)}",
+  // 贴顶的浮条（分配浮动条、多选条、出错提示…，都带 top-pin）桌面上是 top:8px，手机上那里是顶栏
+  // （45px 高、z-index 900），整条被盖住看不见 —— 点了单子像是没反应。挪到顶栏下面，
+  // 层级压过展开的资源面板（800），但低于导航抽屉（1000+）
+  ".top-pin{top:53px!important;z-index:850!important}",
+  // 分配浮动条（真的那条和点下去先抢画的那条，两边同一套）内容要 600px 上下，手机屏一半宽都不到：
+  // 「正在分配：谁」独占第一行，按钮往下换行。不换行的话名字被挤成 0、右边几个按钮出了屏
+  // 宽度要写死：fixed + 换行的话浏览器按最窄的排法收缩，一样东西一行、竖着摞五行
+  ".assign-bar{flex-wrap:wrap;row-gap:6px;width:calc(100vw - 16px);max-width:none!important;box-sizing:border-box}",
+  ".assign-bar>span:first-child{flex-basis:100%}",
   "}",
 ].join("");

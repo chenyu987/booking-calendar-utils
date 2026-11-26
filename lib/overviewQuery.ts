@@ -41,6 +41,13 @@ export function parseOverviewQuery(q: QueryLike, admins: Admin[]) {
   };
 }
 
+/** 顶上筛选那排收没收起来（FiltersToggle）。存 cookie 不走 URL：每台电脑各记各的（手机上收着、电脑上开着）。
+ *  放这儿不放组件里：「use client」模块导出的常量，服务端 import 到的是个引用 */
+export const OVERVIEW_FILTERS_COOKIE = "overview_filters_collapsed";
+
+/** 标题行里给缩放下拉留的空位（ZoomableCalendar portal 进去）。工具栏能整个收起来，缩放不跟着收 */
+export const ZOOM_SLOT_ID = "ov-zoom-slot";
+
 /** 地址栏上会带着走的那几个参数（顺序就是拼出来的顺序） */
 const KEYS = [
   "season",

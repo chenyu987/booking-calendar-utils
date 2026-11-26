@@ -146,6 +146,7 @@ export default function OptimisticAssign() {
     // 样式跟真的那条一份不差（AssigningBar），不然接上的那一刻会跳一下
     <div
       aria-hidden
+      className="top-pin assign-bar"
       style={{
         position: "fixed",
         left: "50%",
