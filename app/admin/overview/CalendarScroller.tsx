@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { useScrollbarFade, scrollbarFadeCss } from "./ScrollbarFade";
+import { MOBILE_BREAKPOINT } from "@/lib/adminMobile";
 
 const STORAGE_KEY = "overview-calendar-scroll";
 
@@ -56,6 +57,16 @@ export default function CalendarScroller({
       const h = window.innerHeight;
       // 视口偶尔会短暂读成 0（还没布局完），这时候算出来是错的，跳过等下一次回调
       if (!h) return;
+      if (window.innerWidth <= MOBILE_BREAKPOINT) {
+        // 手机：上面的标题 / 筛选 / 图例就占了大半屏，按「视口剩下多少」算，日历只剩
+        // 底下一小截、再往下全是空白。所以手机上日历高 = 整个视口减掉吸顶的 ☰ 顶栏：
+        // 页面往下一推，筛选那些滑出去，日历正好铺满一屏。日历滚到顶再往上推，
+        // 手势会接着传给页面（只挡了横向的 overscroll），筛选就回来了
+        const bar = document.querySelector<HTMLElement>(".admin-topbar");
+        const barH = bar ? bar.getBoundingClientRect().height : 0;
+        el!.style.maxHeight = `${Math.max(240, h - barH - 10)}px`;
+        return;
+      }
       const top = el!.getBoundingClientRect().top + window.scrollY;
       // 减掉的这点是 layout 底部内边距（8）+ 一点余量，别让整页被顶出滚动条
       el!.style.maxHeight = `${Math.max(240, h - top - 10)}px`;
@@ -65,7 +76,13 @@ export default function CalendarScroller({
     // 视口是被程序化改的时候，resize 事件不一定会发
     const ro = new ResizeObserver(fit);
     ro.observe(document.documentElement);
-    return () => ro.disconnect();
+    // 反过来也有 ResizeObserver 看不见的：手机浏览器的地址栏 / 底栏收起展开，
+    // 视口变高了但 <html> 本身的尺寸没变。这种只有 resize 事件会报
+    window.addEventListener("resize", fit);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", fit);
+    };
   }, []);
 
   // 滚动条的淡出跟资源面板共用一份实现（ScrollbarFade），别再各写各的

@@ -87,6 +87,23 @@ test.describe("手机窄屏", () => {
     await expect(panel).not.toHaveCSS("position", "fixed");
   });
 
+  test("排期总览：日历能长到一整屏（减掉顶栏），不是视口减掉上面那一坨", async ({ page }) => {
+    await goto(page, "/admin/overview");
+    await page.locator("body[data-overview-ready]").waitFor();
+    const cal = page.locator(".cal-scroll");
+    const bar = (await page.locator(".admin-topbar").boundingBox())!;
+    // 日历上面的统计 / 筛选 / 图例在手机上占了大半屏
+    expect((await cal.boundingBox())!.y).toBeGreaterThan(844 * 0.3);
+    // 原来按「视口减掉日历上面那一坨」算，手机上只剩 240 那条下限，底下大半屏空着。
+    // 现在上限 = 视口减掉吸顶的顶栏：页面一推过筛选，日历正好铺满一屏
+    const maxH = () => cal.evaluate((el) => parseFloat(getComputedStyle(el).maxHeight));
+    await expect.poll(maxH).toBeGreaterThanOrEqual(844 - bar.height - 10);
+    await expect.poll(maxH).toBeLessThanOrEqual(844 - bar.height);
+    // 地址栏收起 / 展开这种只改视口高度的，也得跟着重算
+    await page.setViewportSize({ width: 390, height: 700 });
+    await expect.poll(maxH).toBeLessThanOrEqual(700 - bar.height);
+  });
+
   for (const path of ["/admin/matches", "/admin/referrals"]) {
     test(`${path}：日历有缩放，选 50% 日历就缩一半`, async ({ page }) => {
       await goto(page, path);
