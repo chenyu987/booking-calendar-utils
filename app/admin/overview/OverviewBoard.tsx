@@ -13,6 +13,7 @@ import OrderBlock from "./OrderBlock";
 import ResourcePanel from "./ResourcePanel";
 import InstantAssign from "./InstantAssign";
 import DayNote from "./DayNote";
+import DayHoverCard from "./DayHoverCard";
 import { useLiveRaw } from "./useLiveRaw";
 import { registerInstantFilter } from "@/app/admin/orders/FilterForm";
 import { overviewHref, parseOverviewQuery } from "@/lib/overviewQuery";
@@ -258,7 +259,8 @@ export default function OverviewBoard({
                       data-today={d === today ? "1" : undefined}
                       // 按住色块拖到别的日子（DragMove）：靠它认指针底下是哪一天
                       data-day={d}
-                      title={peak ? "Alpha 限制资源的 peak date，这天进不了场" : undefined}
+                      // 不挂 title：停上去浮出这天的小结（DayHoverCard），两个一起出来会叠在一块。
+                      // peak 日期条上本来就写着，卡片里不重复（2026-11-26 用户说不要）
                       style={{
                         gridRow: 1,
                         gridColumn: i + 1,
@@ -314,6 +316,10 @@ export default function OverviewBoard({
               ))
         )}
       </ZoomableCalendar>
+
+      {/* 停在日期格上浮出这一天的小结（几男几女、截至这天的周 / 月 / 季）。
+          跟顶上统计用同一批单子，跟着筛选走 */}
+      <DayHoverCard orders={model.withDays} notes={noteByDay} />
 
       {/* 分配态（编辑一单）全在浏览器里：点色块当场画编辑框、资源清单、浮动条，
           退出当场画回普通态、后台存 */}

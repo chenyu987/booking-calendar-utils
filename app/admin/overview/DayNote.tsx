@@ -108,7 +108,8 @@ export default function DayNote({
       className={
         shown ? "day-note" : `day-note-empty${peak ? " day-note-peak" : ""}`
       }
-      title={shown ? `${shown}（点一下改）` : "点一下给这天写备注"}
+      // 不挂 title：停在日期格上会浮出这一天的小结（DayHoverCard），原生提示会叠在卡片上（2026-11-26 用户让去掉的）。
+      // 备注全文写在那个资源片里（日期条上放不下会被省略号截掉）
       style={{
         minHeight: 15,
         fontSize: 11,

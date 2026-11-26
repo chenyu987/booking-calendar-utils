@@ -1377,3 +1377,21 @@ test("排期总览：日历底边一直贴着窗口底，收起 / 展开筛选�
   await page.setViewportSize({ width: 1600, height: 1000 });
   await expect.poll(gap).toBe(10);
 });
+
+// 停在日期格上浮出这一天的小结（DayHoverCard，算法在 lib/daySummary.ts 有单测）。
+// 这里只盯「停上去出来、挪开就没」：挂在 document 上的代理认的是 [data-band-grid] > [data-day]，
+// 日期格的结构一改就悄悄不出了
+test("停在日期格上浮出这一天的小结，挪开就收起", async ({ page }) => {
+  await gotoOverview(page);
+  // 挑屏幕上看得见的那格：第一格在左边滚出去了，hover 前 Playwright 会先滚过去，
+  // 滚动本身会把资源收起（日历一滚位置就不对了，故意的）
+  const cell = page.locator("[data-band-grid] > [data-day]:not([data-today])").filter({ visible: true }).nth(2);
+  const day = (await cell.getAttribute("data-day"))!;
+  await cell.hover();
+  const card = page.locator(`[data-day-card="${day}"]`);
+  await expect(card).toBeVisible();
+  await expect(card).toContainText("这天在滑");
+  await expect(card).toContainText("本季");
+  await page.mouse.move(5, 5);
+  await expect(card).toHaveCount(0);
+});
