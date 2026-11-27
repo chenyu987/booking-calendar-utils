@@ -5,6 +5,9 @@ import { personSpread } from "@/lib/people";
 import { displayNameField } from "@/lib/person";
 import { STATUS_LABELS } from "@/lib/orderStatus";
 import { amountAfterEdit } from "@/lib/pricing";
+import { getPrimaryAdminId } from "@/lib/appSettings";
+import { effectiveAdminId } from "@/lib/orderFrame";
+import { moveContactWithOrder } from "@/lib/personContacts";
 
 // 分配模式里那几个字段（客人姓名/地点/男女人数/总价/状态）退出编辑时用
 // navigator.sendBeacon 打到这里，不走 Server Action。
@@ -136,8 +139,23 @@ export async function POST(req: NextRequest) {
     }
 
     if (typeof adminId === "string") {
+      // 改之前是谁的（算出来的归属，没写的算主要管理员的）—— 「谁的客人」要从他那儿挪过来
+      const [{ data: before, error: readErr }, primaryId] = await Promise.all([
+        supabase.from("orders").select("customer_id, admin_id").eq("id", orderId).single(),
+        getPrimaryAdminId(),
+      ]);
+      if (readErr) throw new Error(readErr.message);
       const { error } = await supabase.from("orders").update({ admin_id: adminId }).eq("id", orderId);
       if (error) throw new Error(error.message);
+      if (before?.customer_id) {
+        await moveContactWithOrder(
+          before.customer_id,
+          orderId,
+          effectiveAdminId(before.admin_id, primaryId),
+          adminId,
+          primaryId
+        );
+      }
     }
 
     if (typeof body.status === "string" && STATUS_LABELS[body.status]) {

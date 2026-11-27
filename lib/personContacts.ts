@@ -1,5 +1,6 @@
 import { supabase } from "@/lib/supabase";
 import { contactsDiff, type Admin } from "@/lib/admins";
+import { effectiveAdminId } from "@/lib/orderFrame";
 
 // 管理员 + 「这个客人是谁的」（迁移 0018）读写库的那一半。纯逻辑在 lib/admins.ts。
 
@@ -74,4 +75,43 @@ export async function addContact(personId: string, adminId: string): Promise<voi
       { onConflict: "person_id,admin_id", ignoreDuplicates: true }
     );
   if (error) throw new Error(error.message);
+}
+
+/**
+ * 一单从 from 改成 to 的名下（排期总览分配浮动条上那个「谁的单」下拉）之后，「谁的客人」跟着挪：
+ * 补上 to；from 手上要是没有这个人的别的单了，把 from 撤掉。
+ *
+ * 2026-11-27 用户定的：改这一单是谁的 = 说原来那个记错了 —— 客人是在 to 的聊天里，不是 from 的。
+ * 建单时按当前身份补了 from（addContact），选错身份建的单改过来，这条也得跟着改，不然 from 名下
+ * 平白多一个客人。但这个人在 from 名下**还有别的单**的话，说明 from 确实也认识他，不撤。
+ *
+ * from / to 都是**算出来的归属**（effectiveAdminId：没写是谁的单算主要管理员的），
+ * 别的单也按这个口径比 —— 跟排期总览上筛选、上色是同一把尺。
+ */
+export async function moveContactWithOrder(
+  personId: string,
+  orderId: string,
+  from: string | null,
+  to: string,
+  primaryId: string | null
+): Promise<void> {
+  await addContact(personId, to);
+  if (!from || from === to) return;
+
+  const { data, error } = await supabase
+    .from("orders")
+    .select("id, admin_id")
+    .eq("customer_id", personId)
+    .neq("id", orderId);
+  // 查不出来就报错，不当成「他没别的单了」—— 那样会把一个确实是 from 的老客人撤掉
+  if (error) throw new Error(error.message);
+  const stillFrom = (data ?? []).some((o: any) => effectiveAdminId(o.admin_id, primaryId) === from);
+  if (stillFrom) return;
+
+  const { error: delErr } = await supabase
+    .from("person_contacts")
+    .delete()
+    .eq("person_id", personId)
+    .eq("admin_id", from);
+  if (delErr) throw new Error(delErr.message);
 }
