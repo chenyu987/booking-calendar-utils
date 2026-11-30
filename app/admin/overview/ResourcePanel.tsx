@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useRef } from "react";
 import FilterForm from "@/app/admin/orders/FilterForm";
 import PanelScroller from "./PanelScroller";
 import CollapsibleResourcePanel from "./CollapsibleResourcePanel";
@@ -205,16 +206,7 @@ export default function ResourcePanel({
         {orderRegion && <input type="hidden" name="region" value={orderRegion} />}
         {orderMtn && <input type="hidden" name="mtn" value={orderMtn} />}
         {season && <input type="hidden" name="season" value={season} />}
-        <input
-          key={`q-${filters.q}`}
-          name="q"
-          defaultValue={filters.q}
-          placeholder="搜物主姓名"
-          // boxSizing 不能少：inputStyle 带 6px 内边距 + 1px 边框，<input> 默认按
-          // content-box 算，width:100% 会比下面那几个 <select>（浏览器默认 border-box）
-          // 宽出 14px，右边就对不齐了
-          style={{ ...inputStyle, width: "100%", boxSizing: "border-box" }}
-        />
+        <SearchBox value={filters.q} />
         <div style={{ display: "flex", gap: 6 }}>
           <select
             key={`item-${filters.item}`}
@@ -777,5 +769,30 @@ function ResourceGroup({
         </div>
       )}
     </div>
+  );
+}
+
+// 搜物主姓名的框。**不能拿 q 当 key**（下面那几个 <select> 可以）：
+// React 的 onChange 每敲一个字都会冒泡到 FilterForm，排期总览是当场筛的（registerInstantFilter），
+// 敲下第一个字 q 就变了 —— key 跟着变，React 换一个新框，焦点丢了，第二个字打不进去（2026-11-30 抓到）。
+// 所以框一直是同一个；外面改了 q（「清除」、浏览器后退）才把值同步进来，**正在打字的时候不碰**
+// —— 提交时会去掉两头空格，打了「al 」q 是「al」，这时候同步会把刚敲的空格吃掉
+function SearchBox({ value }: { value: string }) {
+  const ref = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (el && document.activeElement !== el && el.value !== value) el.value = value;
+  }, [value]);
+  return (
+    <input
+      ref={ref}
+      name="q"
+      defaultValue={value}
+      placeholder="搜物主姓名"
+      // boxSizing 不能少：inputStyle 带 6px 内边距 + 1px 边框，<input> 默认按
+      // content-box 算，width:100% 会比下面那几个 <select>（浏览器默认 border-box）
+      // 宽出 14px，右边就对不齐了
+      style={{ ...inputStyle, width: "100%", boxSizing: "border-box" }}
+    />
   );
 }

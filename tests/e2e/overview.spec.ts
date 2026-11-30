@@ -1395,3 +1395,20 @@ test("停在日期格上浮出这一天的小结，挪开就收起", async ({ pa
   await page.mouse.move(5, 5);
   await expect(card).toHaveCount(0);
 });
+
+// 资源清单的「搜物主姓名」：排期总览是当场筛的，React 的 onChange 每敲一个字都提交一次。
+// 框原来拿 q 当 key，敲下第一个字 q 就变、React 换了个新框，焦点没了，后面的字打不进去（2026-11-30）
+test("资源清单搜物主姓名：一个字一个字敲，焦点不丢、字都留着", async ({ page }) => {
+  await page.context().addCookies([{ name: "resource_filters_collapsed", value: "0", url: "http://127.0.0.1:3100" }]);
+  await gotoOverview(page);
+  const box = page.locator('input[name="q"]');
+  await box.click();
+  await page.keyboard.type("sal", { delay: 80 });
+  await expect(box).toBeFocused();
+  await expect(box).toHaveValue("sal");
+  await expect(page).toHaveURL(/[?&]q=sal(&|$)/);
+  // 框不再跟着 q 换掉了，外面清了筛选还得跟着空（不然框里留着 sal、清单却是全的）
+  await page.getByRole("link", { name: "清除", exact: true }).first().click();
+  await expect(page).not.toHaveURL(/[?&]q=/);
+  await expect(box).toHaveValue("");
+});
