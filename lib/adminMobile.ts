@@ -9,6 +9,7 @@
 //
 // 只有 CSS、只在 @media 里：桌面上一条规则都不命中，样子一点不变。
 // 抽屉宽度要压过 ResizableNav 内联的 width（来自 cookie），所以带 !important。
+// 宽度跟着内容走（max-content）：原来写死 240，菜单最长一项才一百五十来宽，右边空一大截（2026-12-01 用户说太宽）
 export const MOBILE_BREAKPOINT = 768;
 
 // 拼成数组再 join，不用 `模板串` + "..." 连加：Next 的编译器把那种写法常量折叠时
@@ -18,7 +19,7 @@ export const ADMIN_MOBILE_CSS = [
   ".admin-shell{flex-direction:column}",
   ".admin-topbar{display:flex!important;align-items:center;gap:10px;position:sticky;top:0;z-index:900;" +
     "padding:8px 10px;background:var(--bg);border-bottom:1px solid var(--border)}",
-  ".admin-nav{position:fixed;top:0;left:0;bottom:0;z-index:1001;width:240px!important;" +
+  ".admin-nav{position:fixed;top:0;left:0;bottom:0;z-index:1001;width:max-content!important;min-width:150px;max-width:80vw;" +
     "overflow-y:auto!important;background:var(--bg);border-right:1px solid var(--border);" +
     "transform:translateX(-100%);transition:transform .2s ease;visibility:hidden}",
   ".admin-nav[data-open]{transform:none;visibility:visible}",
