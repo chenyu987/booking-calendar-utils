@@ -11,11 +11,11 @@ import { parseCount } from "@/lib/party";
 import { statusColor, statusOptions } from "@/lib/orderStatus";
 import { isUnknownLocation, locationHintFor } from "@/lib/locations";
 import { nameCandidates } from "@/lib/assignPanel";
-import { calcAge } from "@/lib/age";
 import { refetchOrRefresh } from "./liveData";
 import { holderPhotoUrl } from "@/lib/holderPhoto";
 import type { Admin } from "@/lib/admins";
 import { effectiveAdminId } from "@/lib/orderFrame";
+import { sortChronologically, toBookingRuns, type Booking } from "@/lib/booking";
 
 // 排期总览手机版：点一单从底下弹出来的详情面板。
 //
@@ -31,6 +31,7 @@ export default function MobileOrderSheet({
   model,
   admins,
   primaryAdminId,
+  today,
   onClose,
 }: {
   orderId: string;
@@ -38,6 +39,8 @@ export default function MobileOrderSheet({
   /** 「谁的单」下拉的名单 */
   admins: Admin[];
   primaryAdminId: string | null;
+  /** 今天（服务端定的）：持有人踪迹里哪几段算过去了 */
+  today: string;
   onClose: () => void;
 }) {
   const router = useRouter();
@@ -88,7 +91,7 @@ export default function MobileOrderSheet({
           primaryAdminId={primaryAdminId}
           onSaved={() => refetchOrRefresh({ orders: [orderId], notes: [orderId] }, () => router.refresh())}
         />
-        <AssignSection o={o} cards={cards} editor={editor} model={model} />
+        <AssignSection o={o} cards={cards} editor={editor} model={model} today={today} />
       </div>
     </div>
   );
@@ -361,11 +364,13 @@ function AssignSection({
   cards,
   editor,
   model,
+  today,
 }: {
   o: any;
   cards: any[];
   editor: OverviewModel["instantEditors"][string] | undefined;
   model: OverviewModel;
+  today: string;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
@@ -447,16 +452,8 @@ function AssignSection({
               }}
             >
               <Avatar path={s.holder_photo_path} name={s.holder_name} onZoom={setZoom} />
-              <span style={{ fontSize: 15 }}>
-                {s.holder_gender === "male" ? "♂" : s.holder_gender === "female" ? "♀" : ""} {s.holder_name}
-              </span>
-              <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
-                {[calcAge(s.holder_date_of_birth) ? `${calcAge(s.holder_date_of_birth)}岁` : "", s.item_type ?? ""]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </span>
-              {clashOf.get(s.id) && <span style={{ fontSize: 12, color: "var(--danger)" }}>⚠ 撞单</span>}
-              <span style={{ flex: 1 }} />
+              <HolderLines s={s} bookings={model.bookingsByResource.get(s.id) ?? []} today={today} />
+              {clashOf.get(s.id) && <span style={{ fontSize: 12, color: "var(--danger)", flexShrink: 0 }}>⚠ 撞单</span>}
               <button
                 type="button"
                 disabled={busy !== null}
@@ -540,12 +537,13 @@ function AssignSection({
                 }}
               >
                 <Avatar path={resourceById.get(c.id)?.holder_photo_path} name={c.name} onZoom={setZoom} />
-                <div style={{ minWidth: 0, flex: 1 }}>
-                  <div style={{ fontSize: 15 }}>{c.name}</div>
-                  {/* 「★ 推荐」只留星星（2026-12-01 用户说看星星就懂了）。nameCandidates 电脑版浮动条也用，那边不动 */}
-                  <div style={{ fontSize: 12, color: "var(--text-muted)" }}>{c.hint.replace("★ 推荐", "★")}</div>
-                </div>
-                {busy === c.id && <span style={{ fontSize: 13, color: "var(--text-muted)" }}>分配中…</span>}
+                <HolderLines s={resourceById.get(c.id) ?? { holder_name: c.name }} bookings={model.bookingsByResource.get(c.id) ?? []} today={today} />
+                {busy === c.id ? (
+                  <span style={{ fontSize: 13, color: "var(--text-muted)" }}>分配中…</span>
+                ) : (
+                  // 推荐的只留一颗金星（nameCandidates 的提示里带「★ 推荐」的就是）
+                  c.hint.includes("★") && <span style={{ color: "var(--warn)", fontSize: 15, flexShrink: 0 }}>★</span>
+                )}
               </button>
             ))}
             {shown.length > 30 && (
@@ -579,6 +577,48 @@ function AssignSection({
           <div style={{ color: "#fff", fontSize: 16 }}>{zoom.name}</div>
         </div>
       )}
+    </div>
+  );
+}
+
+// 持有人那两行，跟电脑版资源清单一个排法（2026-12-01 用户要的）：
+//   ♂ 名字 生日            ← 只写生日不写年龄（两个都写是同一份信息写两遍）；没填要说出来
+//   11/25 locaj · 11/28 locaj  ← 这个资源排过哪些日子、去的哪个地点（lib/booking.ts，电脑版同一份），
+//                            过去的淡一点；横着滑，默认停在最右边 = 最近那次
+function HolderLines({ s, bookings, today }: { s: any; bookings: Booking[]; today: string }) {
+  const runs = sortChronologically(toBookingRuns(bookings, today));
+  return (
+    <div style={{ minWidth: 0, flex: 1 }}>
+      <div style={{ display: "flex", alignItems: "baseline", gap: 6, minWidth: 0, whiteSpace: "nowrap" }}>
+        <span style={{ fontSize: 15, overflow: "hidden", textOverflow: "ellipsis" }}>
+          {s.holder_gender === "male" ? "♂ " : s.holder_gender === "female" ? "♀ " : ""}
+          {s.holder_name}
+        </span>
+        <span style={{ fontSize: 12, color: "var(--text-muted)", flexShrink: 0 }}>
+          {s.holder_date_of_birth || <span style={{ color: "var(--text-faint)" }}>生日没填</span>}
+        </span>
+      </div>
+      <div
+        data-m-trace
+        // 挂上就滚到最右边：一眼看到的是最近那次，早的往左滑
+        ref={(el) => {
+          if (el) el.scrollLeft = el.scrollWidth;
+        }}
+        className="m-trace"
+        style={{ fontSize: 12, whiteSpace: "nowrap", overflowX: "auto", scrollbarWidth: "none", marginTop: 1 }}
+      >
+        {runs.length === 0 ? (
+          <span style={{ color: "var(--text-faint)" }}>未排期</span>
+        ) : (
+          runs.map((r, i) => (
+            <span key={`${r.start}-${r.location ?? ""}-${i}`} style={{ opacity: r.past ? 0.5 : 1 }}>
+              {i > 0 && <span style={{ color: "var(--text-faint)" }}> · </span>}
+              <span style={{ color: "var(--link)" }}>{r.label}</span>{" "}
+              <span style={{ color: r.location ? "var(--text-muted)" : "var(--text-faint)" }}>{r.location ?? "地点没填"}</span>
+            </span>
+          ))
+        )}
+      </div>
     </div>
   );
 }

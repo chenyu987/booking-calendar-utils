@@ -108,7 +108,13 @@ test.describe("手机窄屏", () => {
     await expect(sheet.locator('[data-m-assigned="sara lee"]')).toBeVisible();
     // 缺一张男资源：jordan 是候选；女资源配齐了，女资源不该出现
     await expect(sheet.locator('[data-m-candidate="jordan doe"]')).toBeVisible();
-    await expect(sheet.locator("[data-m-candidate]").filter({ hasText: "女 ·" })).toHaveCount(0);
+    await expect(sheet.locator("[data-m-candidate]").filter({ hasText: "♀" })).toHaveCount(0);
+    // 跟电脑版资源清单一样：名字旁边是生日，底下一行是这个资源去过哪些地点（jordan 之前那单去的 locbn）
+    const jordan = sheet.locator('[data-m-candidate="jordan doe"]');
+    await expect(jordan).toContainText("1995-10-10");
+    await expect(jordan.locator("[data-m-trace]")).toContainText("locbn");
+    // zolan 只在后面排过，sara 已经配上了：已配的那张也带踪迹
+    await expect(sheet.locator('[data-m-assigned="sara lee"] [data-m-trace]')).toContainText("locbl");
     // 点照片是放大看，不配（候选整行是「配上」，点照片不能顺手配了）
     await sheet.locator('[data-m-candidate="jordan doe"] img').click();
     const big = page.getByRole("img", { name: "jordan doe 的照片" }).last();

@@ -153,7 +153,9 @@ export default function MobileOverview({
         dangerouslySetInnerHTML={{
           __html: ".m-day-strip{top:0}@media (max-width:" + MOBILE_BREAKPOINT + "px){.m-day-strip{top:45px}}" +
             // 小结那个 <details> 不要浏览器自带的小三角（右边自己写了「▾ / 收起」）
-            ".m-sum-head::-webkit-details-marker{display:none}",
+            ".m-sum-head::-webkit-details-marker{display:none}" +
+            // 持有人踪迹那一行横着滑，不要滚动条（iOS Safari 认这个，不认 scrollbar-width）
+            ".m-trace::-webkit-scrollbar{display:none}",
         }}
       />
       <div
@@ -343,7 +345,7 @@ export default function MobileOverview({
         />
       )}
 
-      {openId && <MobileOrderSheet orderId={openId} model={model} admins={admins} primaryAdminId={primaryAdminId} onClose={closeSheet} />}
+      {openId && <MobileOrderSheet orderId={openId} model={model} admins={admins} primaryAdminId={primaryAdminId} today={today} onClose={closeSheet} />}
     </div>
   );
 }
