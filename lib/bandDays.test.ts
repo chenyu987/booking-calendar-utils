@@ -5,8 +5,6 @@ import {
   widthForBandDays,
   dragDelta,
   autoStepSpeed,
-  clampRailWidth,
-  RAIL_WIDTH,
   COL_WIDTH,
   COL_GAP,
   MIN_BAND_DAYS,
@@ -142,22 +140,6 @@ describe("autoStepSpeed", () => {
     expect(autoStepSpeed(NaN, left, right)).toBe(0);
     expect(autoStepSpeed(1000, 800, 800)).toBe(0);
     expect(autoStepSpeed(1000, left, right, 0)).toBe(0);
-  });
-});
-
-describe("clampRailWidth", () => {
-  it("中间状态原样留着，不吸到两头去", () => {
-    expect(clampRailWidth(97)).toBe(97);
-    expect(clampRailWidth(150)).toBe(150);
-  });
-
-  it("卡在 0 和整栏宽之间", () => {
-    expect(clampRailWidth(-40)).toBe(0);
-    expect(clampRailWidth(9999)).toBe(RAIL_WIDTH);
-  });
-
-  it("坏值退回整栏，不会莫名其妙收起来", () => {
-    expect(clampRailWidth(NaN)).toBe(RAIL_WIDTH);
   });
 });
 

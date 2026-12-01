@@ -1,10 +1,10 @@
 // admin 后台在手机窄屏下的布局。
 //
-// 桌面是「侧边栏 | 内容 | 对外页面」三栏横排，两边都是鼠标拖宽度的。手机上
-// 两边加起来就把 400px 宽的屏幕吃光了，内容被挤成一个字一列，而且手指拖不动那两根条。
+// 桌面是「侧边栏 | 内容」横排，侧边栏是鼠标拖宽度的。手机上
+// 侧边栏就把 400px 宽的屏幕吃掉一大半，内容被挤成一个字一列，而且手指拖不动那根条。
 // 所以窄屏下：
 //   · 侧边栏变成左边滑出来的抽屉，顶上一条带 ☰ 的顶栏（开关状态在 ResizableNav）
-//   · 「对外页面」那道帘子直接藏掉（总览那道 OutsideRail 也是）—— 那两个资源片手机上用不着
+//   · 排期总览日历右边那根改每行几天的竖条藏掉（手指拖不动）
 //   · 内容占满宽度；宽表格包 <MobileScroll>，在自己的框里横滑，不把整页撑宽
 //
 // 只有 CSS、只在 @media 里：桌面上一条规则都不命中，样子一点不变。
@@ -23,7 +23,7 @@ export const ADMIN_MOBILE_CSS = [
     "transform:translateX(-100%);transition:transform .2s ease;visibility:hidden}",
   ".admin-nav[data-open]{transform:none;visibility:visible}",
   ".admin-nav-backdrop[data-open]{display:block!important;position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.35)}",
-  ".admin-nav-handle,.public-rail{display:none!important}",
+  ".admin-nav-handle,.band-days-handle{display:none!important}",
   ".admin-main{overflow-x:auto}",
   // 宽表格包在 <MobileScroll> 里（app/admin/MobileScroll.tsx）：表格保持自己要的宽度，
   // 在框里左右滑；表格外面的标题、表单照屏宽排、会换行

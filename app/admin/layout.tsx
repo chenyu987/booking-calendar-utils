@@ -3,8 +3,6 @@ import Link from "next/link";
 import BackToHome from "@/components/BackToHome";
 import ResizableNav from "./ResizableNav";
 import EnvBanner from "./EnvBanner";
-import PublicRail from "./PublicRail";
-import { clampRailWidth } from "@/lib/bandDays";
 import { parseNavWidth } from "@/lib/navWidth";
 import SettingsTrigger from "@/components/SettingsTrigger";
 import CommandPalette from "./CommandPalette";
@@ -35,13 +33,10 @@ export default async function AdminLayout(
   const jar = await cookies();
   const initialWidth = parseNavWidth(jar.get("admin_nav_width")?.value);
   const theme = parseTheme(jar.get(THEME_COOKIE)?.value);
-  // 「对外页面」那道帘子的宽度。跟排期总览共用同一个 cookie —— 对人来说那就是
-  // 同一道帘子，在总览拖宽了、切到 Order 页还该是那么宽
-  const railWidth = clampRailWidth(Number(jar.get("overview_rail_width")?.value));
 
   return (
     <div className="admin-shell" style={{ display: "flex", minHeight: "100vh" }}>
-      {/* 手机窄屏的布局规则（抽屉导航、藏掉对外页面）。必须走 dangerouslySetInnerHTML，见 CLAUDE.md */}
+      {/* 手机窄屏的布局规则（抽屉导航）。必须走 dangerouslySetInnerHTML，见 CLAUDE.md */}
       <style dangerouslySetInnerHTML={{ __html: ADMIN_MOBILE_CSS }} />
       <ResizableNav initialWidth={initialWidth}>
         <EnvBanner />
@@ -101,9 +96,8 @@ export default async function AdminLayout(
           拉开距离，但侧边栏自己已经有 16 内边距、外面还有 6px 拖拽条，再留 24 就多了；
           侧边栏拖到 0 的时候这 24 更是纯浪费。 */}
       <div className="admin-main" style={{ flex: 1, minWidth: 0, padding: "10px 8px 8px 10px" }}>{children}</div>
-      {/* 「对外页面」帘子：**每个 admin 页都有**，切 tab 不会丢。
-          排期总览自己那道兼着「改每行几天」，所以 PublicRail 在总览页让开 */}
-      <PublicRail initialWidth={railWidth} />
+      {/* 右边原来有一道「对外页面」帘子（我要租借 / 我有资源两个资源片），2026-12-01 用户说没用、去掉了：
+          那两个入口从首页进（app/page.tsx 的「对外页面」那一节） */}
     </div>
   );
 }

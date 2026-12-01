@@ -3,26 +3,20 @@
 import { useRef, useState } from "react";
 import {
   clampBandDays,
-  clampRailWidth,
   dragDelta,
   autoStepSpeed,
   DEFAULT_BAND_DAYS,
   MAX_BAND_DAYS,
   MIN_BAND_DAYS,
-  RAIL_WIDTH,
 } from "@/lib/bandDays";
-import PublicRailShell from "@/components/PublicRailShell";
 
-// 日历右边那道帘子。同一根条，拖起来有两种意思，看你有没有滑到日历最右边：
-//
-//
-// **没用到最右边**：这根条这会儿只是根分隔线，不代表哪一天的边界，拖它就是
-// 收起/展开右边这一栏，跟左边资源面板一个意思。
+// 原来它还是「对外页面」那道帘子的手柄（右边挂着「我要租借 / 我有资源」两个资源片，
+// 没用到日历最右边时拖它是拉宽拉窄那一栏）。2026-12-01 用户说那一栏没用、去掉了 ——
+// 那两个入口从首页进。现在这根条只剩改天数这一个意思，拖哪儿都是改天数。
 export default function OutsideRail({
   days,
   zoom,
   liftTop,
-  initialWidth,
   containerRef,
   onPreview,
   onCommit,
@@ -32,8 +26,6 @@ export default function OutsideRail({
   zoom: number;
   /** 往上顶多少（工具栏那一行的高度），好让竖条从最顶上贯穿下来 */
   liftTop: number;
-  /** 这一栏拖到多宽（0 = 完全收起）。服务端读 cookie 当初始值，首屏不会闪 */
-  initialWidth: number;
   /** 外面拿去量「工具栏能占到哪儿」 */
   containerRef?: React.RefObject<HTMLDivElement | null>;
   /** 拖动中：只改画出来的宽度，不打服务端 */
@@ -41,47 +33,28 @@ export default function OutsideRail({
   /** 松手：写 cookie + 让服务端按新天数重新切段 */
   onCommit: (days: number) => void;
 }) {
-  // 这一栏拖到多宽。**不吸附**：拖到哪儿留在哪儿，半开着也是一个有效状态
-  const [width, setWidth] = useState(clampRailWidth(initialWidth));
-  // "days" = 改每行几天，"rail" = 拉宽拉窄这一栏
-  const [mode, setMode] = useState<null | "days" | "rail">(null);
+  const [dragging, setDragging] = useState(false);
   // 压边连续加减的计时器。用 setInterval 不用 requestAnimationFrame：
   // 这里变的是个整数计数器（一秒最多跳二十来下），不是动画，不需要跟刷新率对齐；
   // 而 rAF 在页面不可见时会被浏览器停掉，行为不好预料也没法测
   const tickRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  // 松手时把**实际拖到的宽度**存下来，不往两头吸。
-  // 必须把拖出来的宽度传进来 —— 读 state 拿到的是拖之前的旧值
-  function settleRail(finalWidth: number) {
-    const next = clampRailWidth(finalWidth);
-    setWidth(next);
-    document.cookie = `overview_rail_width=${next}; path=/; max-age=31536000`;
-  }
-
   function beginDrag(e: React.MouseEvent) {
     e.preventDefault();
     const sc = document.querySelector<HTMLElement>(".cal-scroll");
     if (!sc) return;
-
-    // 滑到最右边了吗？留 4px 余量，浏览器这三个值经常差个零点几
-    const atEnd = sc.scrollLeft + sc.clientWidth >= sc.scrollWidth - 4;
-    // 完全收起来的时候一律当成「拖开这一栏」——不然在最右边时拖它去改天数，
-    // 这一栏就只能靠双击才拖得回来了
-    const kind: "days" | "rail" = width === 0 || !atEnd ? "rail" : "days";
-    setMode(kind);
+    setDragging(true);
     document.body.style.userSelect = "none";
     document.body.style.cursor = "col-resize";
 
     const startX = e.clientX;
     const startDays = days;
-    const startWidth = width;
     const box = sc.getBoundingClientRect();
 
     // 压着边连续加减用的：每一跳按「速度 × 这一跳的时长」累加小数天
     let pointerX = startX;
     let auto = 0;
     let lastDays = startDays;
-    let lastWidth = startWidth;
     let lastTs = Date.now();
 
     function currentDays() {
@@ -108,12 +81,6 @@ export default function OutsideRail({
 
     function onMove(ev: MouseEvent) {
       pointerX = ev.clientX;
-      if (kind === "rail") {
-        // 往右拖收起，往左拖展开 —— 跟左边侧边栏那根一个方向
-        lastWidth = clampRailWidth(startWidth - (ev.clientX - startX));
-        setWidth(lastWidth);
-        return;
-      }
       const next = currentDays();
       if (next === lastDays) return;
       lastDays = next;
@@ -125,41 +92,30 @@ export default function OutsideRail({
       document.removeEventListener("mouseup", onUp);
       if (tickRef.current !== null) clearInterval(tickRef.current);
       tickRef.current = null;
-      setMode(null);
+      setDragging(false);
       document.body.style.userSelect = "";
       document.body.style.cursor = "";
-      if (kind === "rail") {
-        settleRail(lastWidth);
-        return;
-      }
       // 重排只在松手时做一次。放在拖动过程中的话，每变一天就要跑一整轮查询
       // 重画整页，卡不说，重渲染还会把正拖着的这一下打断
       if (lastDays !== startDays) onCommit(lastDays);
     }
 
-    if (kind === "days") tickRef.current = setInterval(tick, 50);
+    tickRef.current = setInterval(tick, 50);
     document.addEventListener("mousemove", onMove);
     document.addEventListener("mouseup", onUp);
   }
 
-  // 双击：这一栏没全开就一把拉满；全开着就改成在「四周一行」和「一周一行」之间跳
+  // 双击：在「四周一行」和「一周一行」之间跳。
+  // 是「回默认」不是「拉到上限」——上限八周一行，一下摊那么开多半不是想要的
   function toggle() {
-    if (width < RAIL_WIDTH) {
-      settleRail(RAIL_WIDTH);
-      return;
-    }
-    // 双击是「回默认」不是「拉到上限」——上限八周一行，一下摊那么开多半不是想要的
-            onCommit(clampBandDays(days > 7 ? 7 : DEFAULT_BAND_DAYS));
+    onCommit(clampBandDays(days > 7 ? 7 : DEFAULT_BAND_DAYS));
   }
 
-  const dragging = mode !== null;
-
   return (
-    // 整条（竖线 + 链接）往上顶到工具栏顶上：竖线不断在半路，
-    // 右上角那块空白也补上了
+    // 整条往上顶到工具栏顶上：竖线从页面标题那一行一路贯到底
     <div
       ref={containerRef}
-      className="public-rail"
+      className="band-days-handle"
       style={{
         display: "flex",
         alignItems: "stretch",
@@ -168,21 +124,40 @@ export default function OutsideRail({
         marginTop: -liftTop,
       }}
     >
-      <PublicRailShell
-        width={width}
-        dragging={dragging}
-        headerText={mode === "days" ? `每行 ${days} 天 · 松手重排` : "对外页面"}
-        headerHighlighted={mode === "days"}
-        title={
-          width === 0
-            ? "拖开 / 双击展开对外页面"
-            : "滑到日历最右边时拖它改每行几天（拖到边上压着会一直减）；没用到最右边时拖它拉宽拉窄这一栏"
-        }
+      <div
         onMouseDown={beginDrag}
         onDoubleClick={toggle}
-        // 点钮只管开合，不碰每行几天（双击才兼着那个）
-        onToggle={() => settleRail(width > 0 ? 0 : RAIL_WIDTH)}
-      />
+        title="拖它改每行几天（拖到边上压着会一直减）；双击在一周 / 四周之间切"
+        style={{
+          position: "relative",
+          width: 5,
+          flexShrink: 0,
+          cursor: "col-resize",
+          borderLeft: `1px solid ${dragging ? "var(--text-faint)" : "var(--border)"}`,
+        }}
+      >
+        {/* 拖的时候旁边浮一个读数（原来写在帘子顶上那一行，帘子没了挪到这儿） */}
+        {dragging && (
+          <span
+            style={{
+              position: "absolute",
+              top: liftTop + 8,
+              left: 8,
+              fontSize: 12,
+              fontWeight: 500,
+              whiteSpace: "nowrap",
+              padding: "2px 8px",
+              borderRadius: 4,
+              background: "var(--surface-2)",
+              border: "1px solid var(--border)",
+              color: "var(--text)",
+              pointerEvents: "none",
+            }}
+          >
+            每行 {days} 天 · 松手重排
+          </span>
+        )}
+      </div>
     </div>
   );
 }

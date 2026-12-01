@@ -14,7 +14,6 @@ import CardsRowScroll from "./CardsRowScroll";
 import { cookies, headers } from "next/headers";
 import { looksLikePhone } from "@/lib/adminMobile";
 import { todayIso } from "@/lib/dates";
-import { clampRailWidth } from "@/lib/bandDays";
 import { getOverviewStart, getOverviewEnd, getPrimaryAdminId, getRequestPrices } from "@/lib/appSettings";
 import { getBandDays } from "@/lib/bandDaysSetting";
 import { BETA_FRAME_COLOR, adminColor } from "@/lib/orderFrame";
@@ -33,8 +32,7 @@ export const dynamic = "force-dynamic";
 
 // 一条时间轴拉到底横着能滑很久，改成每 4 周折一段往下排（跟 Excel 里那张排期表一个思路）。
 // 段的起点对齐到周一，所以每段正好是 4 个完整自然周。
-// 每行几天现在跟着右边那道帘子走（lib/bandWeeks.ts），不再是写死的。
-// 帘子收着的时候就是 28 天 —— 原来的样子。
+// 每行几天：拖日历右边那根竖条、或者在设置里改（存 cookie，lib/bandDaysSetting.ts）。默认 28 天
 // EXTRA_LANES / BAND_GAP 在 lib/bandDays.ts（匹配台那张日历共用同一份），
 // 最后一段多留的空行（EXTRA_LANES_LAST）在 lib/overviewModel.ts
 
@@ -332,7 +330,6 @@ export default async function OverviewPage(
           overviewEnd,
         }}
         initialMobile={looksLikePhone((await headers()).get("user-agent"))}
-        railWidth={clampRailWidth(Number((await cookies()).get("overview_rail_width")?.value ?? NaN))}
         serverAssigningId={searchParams.assign ?? null}
         resourcePanel={{
           season: seasonParam,

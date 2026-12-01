@@ -23,20 +23,17 @@ import { widthForBandDays, clampBandDays, SCROLLBAR_ALLOWANCE } from "@/lib/band
 // 放里面的话缩到 90% 时容器高度也跟着缩 10%，框就填不满屏幕了。
 //
 // 「每行几天」也归这儿管：日历那块地的宽度 = 天数算出来的宽度，右边界是硬的，
-// 排不下的日子换行而不是横着滚出去。右边帘子的手柄站的就是这条边界。
+// 排不下的日子换行而不是横着滚出去。右边那根改天数的竖条站的就是这条边界。
 export default function ZoomableCalendar({
   toolbar,
   panel,
   bandDays,
-  railWidth,
   children,
 }: {
   toolbar: React.ReactNode;
   panel: React.ReactNode;
   /** 服务端按这个天数切好的段。cookie 里存的值 */
   bandDays: number;
-  /** 右边那一栏拖到多宽。服务端读 cookie 当初始值，首屏不会先展开再收窄闪一下 */
-  railWidth: number;
   children: React.ReactNode;
 }) {
   const router = useRouter();
@@ -44,13 +41,12 @@ export default function ZoomableCalendar({
   // 拖动过程中先按这个数画边界，服务端重排慢半拍
   const [preview, setPreview] = useState<number | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // 帘子（竖条 + 对外链接）整条往上顶多少。顶到 <main> 的内容顶上，
+  // 右边那根竖条整条往上顶多少。顶到 <main> 的内容顶上，
   // 也就是跟页面标题齐平 —— 竖条从最上面一路贯到底，右上角不再空一块。
   // 量而不是写死：工具栏会换行（窄屏、图例多的时候），标题的边距也可能改
   const toolbarRef = useRef<HTMLDivElement>(null);
   const [toolbarH, setToolbarH] = useState(0);
-  // 工具栏能占到哪儿为止 —— 就到帘子左边。帘子紧贴着日历右边，日历一窄它就往左挪，
-  // 写死一个 padding 挡不住：日历窄的时候统计数字会钻到链接底下去
+  // 工具栏能占到哪儿为止 —— 就到竖条左边。竖条紧贴着日历右边，日历一窄它就往左挪
   const rowRef = useRef<HTMLDivElement>(null);
   const railRef = useRef<HTMLDivElement>(null);
   const [toolbarW, setToolbarW] = useState<number | null>(null);
@@ -129,8 +125,7 @@ export default function ZoomableCalendar({
           alignItems: "center",
           margin: "8px 0 10px",
           flexWrap: "wrap",
-          // 只占到帘子左边为止。帘子往上顶到这一行的顶上了，不拦着的话
-          // 统计数字会钻到对外链接底下去
+          // 只占到竖条左边为止（竖条往上顶到这一行的顶上了）
           maxWidth: toolbarW ?? undefined,
         }}
       >
@@ -160,7 +155,6 @@ export default function ZoomableCalendar({
           days={days}
           zoom={zoom}
           liftTop={toolbarH}
-          initialWidth={railWidth}
           containerRef={railRef}
           onPreview={setPreview}
           onCommit={commit}

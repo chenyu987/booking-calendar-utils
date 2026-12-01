@@ -2,7 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { orderDay } from "./seed";
 
 // 后台在手机上（2026-11-11）。原来三栏横排：左边导航 + 右边「对外页面」把 400px 的屏吃光，
-// 中间内容被挤成一个字一列，手指也拖不动那两根条。现在窄屏下导航是 ☰ 抽屉、对外页面藏掉。
+// 中间内容被挤成一个字一列，手指也拖不动那两根条。现在窄屏下导航是 ☰ 抽屉（右边那道 2026-12-01 整个去掉了）。
 // 样式在 lib/adminMobile.ts。
 
 const BASE = "http://127.0.0.1:3100";
@@ -26,7 +26,7 @@ test.describe("手机窄屏", () => {
       // 内容区的宽度就是整个屏宽（原来只剩二十来像素）
       expect(box.width).toBeGreaterThanOrEqual(388);
       await expect(page.locator(".admin-nav")).toBeHidden();
-      for (const rail of await page.locator(".public-rail").all()) await expect(rail).toBeHidden();
+      for (const h of await page.locator(".band-days-handle").all()) await expect(h).toBeHidden();
       // 整页不横着滑：宽东西在内容区里自己滑
       const docWidth = await page.evaluate(() => document.documentElement.scrollWidth);
       expect(docWidth).toBeLessThanOrEqual(390);
@@ -223,7 +223,7 @@ test.describe("手机窄屏", () => {
   });
 });
 
-test("桌面宽屏：样子不变，没有顶栏，导航和对外页面照旧在两边", async ({ page }) => {
+test("桌面宽屏：没有顶栏，导航在左边，右边不再有「对外页面」帘子（2026-12-01 去掉了，从首页进）", async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 });
   await goto(page, "/admin/orders");
   await page.locator(".admin-main").waitFor();
@@ -231,7 +231,10 @@ test("桌面宽屏：样子不变，没有顶栏，导航和对外页面照旧�
   const nav = (await page.locator(".admin-nav").boundingBox())!;
   expect(nav.x).toBe(0);
   expect(nav.width).toBe(300);
-  await expect(page.locator(".public-rail")).toBeVisible();
+  await expect(page.getByText("我要租借")).toHaveCount(0);
+  // 内容区一直铺到右边（原来右边让给帘子 230 多像素）
+  const main = (await page.locator(".admin-main").boundingBox())!;
+  expect(main.x + main.width).toBeGreaterThan(1560);
 });
 
 // 手机横过来比 768 宽（iPhone Pro Max 横屏约 930），排期总览也还是手机版，不跳成日历（2026-12-01 用户定的）

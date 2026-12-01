@@ -54,7 +54,7 @@ import { RESOURCE_SORTS, type ResourceSort } from "@/lib/resourceSort";
 // 但也别贴到 0。
 const ROW_HEIGHT = 42;
 
-// COL_WIDTH 从 lib/bandDays 来 —— 帘子那边算「一行排得下几天」用的是同一个数，
+// COL_WIDTH 从 lib/bandDays 来 —— 右边竖条那边算「一行排得下几天」用的是同一个数，
 // 各写一份迟早对不上（见那边的注释）
 // 日期带那一行的高度。**跟订单色块的 ROW_HEIGHT 是同一个数**：
 // 两边都是两行，高度对不上的话看着像没对齐。
@@ -74,7 +74,6 @@ export default function OverviewBoard({
   raw: serverRaw,
   renderedAt,
   params,
-  railWidth,
   serverAssigningId,
   resourcePanel,
   newOrder,
@@ -88,7 +87,6 @@ export default function OverviewBoard({
   renderedAt: number;
   /** 筛选（orderFilter / resourceFilter）是服务端从地址栏读的，只用来对照：这边自己从地址栏读（切筛选不回服务端） */
   params: Omit<OverviewParams, "hrefFor">;
-  railWidth: number;
   /** 地址栏上的 ?assign=（打开页面就带着、建完新单跳过来） */
   serverAssigningId: string | null;
   /** 资源清单里跟数据无关、服务端拼好的那些（链接、cookie 里的收起状态） */
@@ -146,7 +144,6 @@ export default function OverviewBoard({
       {/* 统计 / 状态图例 / 缩放 / 资源面板 / 日历 全交给 ZoomableCalendar 排版 */}
       <ZoomableCalendar
         bandDays={params.bandDays}
-        railWidth={railWidth}
         panel={
           // key 是给 React 19 dev 下的检查看的：只有一个、不会重排，写死就行
           <ResourcePanel
