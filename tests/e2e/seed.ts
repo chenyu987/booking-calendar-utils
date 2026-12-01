@@ -31,7 +31,7 @@ const ORDER_SHIFT =
       ? Math.round((Date.parse(SEASON.end) - Date.parse(day(ORDER_TO))) / 86_400_000)
       : 0;
 /** 订单用的日子：跟 day() 一样按今天算，再挪进今天这一季 */
-const orderDay = (offset: number) => day(offset + ORDER_SHIFT);
+export const orderDay = (offset: number) => day(offset + ORDER_SHIFT);
 
 export const SEED = {
   // 人和身份分开（0017）：昵称、生日在 people，customers / providers 只是身份，id 跟人同一个。

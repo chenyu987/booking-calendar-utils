@@ -11,7 +11,8 @@ import DragMove from "./DragMove";
 import OptimisticAssign from "./OptimisticAssign";
 import BulkSelect from "./BulkSelect";
 import CardsRowScroll from "./CardsRowScroll";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
+import { looksLikePhone } from "@/lib/adminMobile";
 import { todayIso } from "@/lib/dates";
 import { clampRailWidth } from "@/lib/bandDays";
 import { getOverviewStart, getOverviewEnd, getPrimaryAdminId, getRequestPrices } from "@/lib/appSettings";
@@ -330,6 +331,7 @@ export default async function OverviewPage(
           overviewStart,
           overviewEnd,
         }}
+        initialMobile={looksLikePhone((await headers()).get("user-agent"))}
         railWidth={clampRailWidth(Number((await cookies()).get("overview_rail_width")?.value ?? NaN))}
         serverAssigningId={searchParams.assign ?? null}
         resourcePanel={{

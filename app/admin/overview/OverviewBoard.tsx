@@ -15,6 +15,8 @@ import InstantAssign from "./InstantAssign";
 import DayNote from "./DayNote";
 import DayHoverCard from "./DayHoverCard";
 import { useLiveRaw } from "./useLiveRaw";
+import MobileOverview from "./MobileOverview";
+import { useIsMobile } from "./useIsMobile";
 import { registerInstantFilter } from "@/app/admin/orders/FilterForm";
 import { overviewHref, parseOverviewQuery } from "@/lib/overviewQuery";
 import { RESOURCE_SORTS, type ResourceSort } from "@/lib/resourceSort";
@@ -79,6 +81,7 @@ export default function OverviewBoard({
   instant,
   filters,
   legend,
+  initialMobile,
 }: {
   raw: OverviewRaw;
   /** 服务端这次渲染开始查库的时间（main[data-rendered-at] 同一个数）：实时合进来的、比它晚的那几批要在它上面再合一次 */
@@ -96,6 +99,8 @@ export default function OverviewBoard({
   filters: React.ReactNode;
   /** 状态 / 管理员颜色图例（服务端画的） */
   legend: React.ReactNode;
+  /** 服务端按 User-Agent 猜的「是不是手机」：首屏画哪套（挂上以后按屏宽纠正，useIsMobile.ts） */
+  initialMobile: boolean;
 }) {
   // 手里的原始数据：服务端给的整季那份，加上实时合进来的那几行（useLiveRaw.ts）
   const raw = useLiveRaw(serverRaw, params.season.key, renderedAt);
@@ -127,6 +132,14 @@ export default function OverviewBoard({
   // 地址栏上 ?assign= 的那单（不在这季 / 被筛掉了就当没有）
   const assigningId = serverAssigningId && model.panelOrders[serverAssigningId] ? serverAssigningId : null;
   const serverAssigningIdForBands = assigningId;
+
+  const mobile = useIsMobile(initialMobile);
+  if (mobile) {
+    // 手机上换一种排法（按天列表 + 底部详情），数据还是这一份模型。见 MobileOverview.tsx
+    return (
+      <MobileOverview model={model} today={today} filters={filters} newOrder={newOrder} itemMode={params.itemMode} admins={params.admins} primaryAdminId={params.primaryAdminId} />
+    );
+  }
 
   return (
     <>

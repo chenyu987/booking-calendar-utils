@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { orderDay } from "./seed";
 
 // 后台在手机上（2026-11-11）。原来三栏横排：左边导航 + 右边「对外页面」把 400px 的屏吃光，
 // 中间内容被挤成一个字一列，手指也拖不动那两根条。现在窄屏下导航是 ☰ 抽屉、对外页面藏掉。
@@ -73,36 +74,114 @@ test.describe("手机窄屏", () => {
     expect(scrolls).toBe(true);
   });
 
-  test("排期总览：资源面板默认收起，展开时浮在日历上面", async ({ page }) => {
+  // 排期总览手机版（MobileOverview.tsx，2026-12-01）：不画日历，换成「日期条 + 当天单子列表 + 底部详情」
+  test("排期总览：手机上是按天列表，不是日历；点日期换天", async ({ page }) => {
     await goto(page, "/admin/overview");
-    await page.locator("body[data-overview-ready]").waitFor();
-    const panel = page.locator("#resource-panel");
-    await expect.poll(async () => Math.round((await panel.boundingBox())!.width)).toBeLessThanOrEqual(20);
-    await page.getByTitle("展开资源面板").click();
-    await expect(panel).toHaveCSS("position", "fixed");
-    const box = (await panel.boundingBox())!;
-    expect(box.x).toBe(0);
-    expect(box.width).toBeLessThanOrEqual(345);
-    await page.getByTitle("收起资源面板").click();
-    await expect(panel).not.toHaveCSS("position", "fixed");
+    const view = page.locator("[data-mobile-overview]");
+    await view.waitFor();
+    await expect(page.locator(".cal-scroll")).toHaveCount(0);
+    // 主角那单（laura kim，两天）开始那天
+    await page.locator(`[data-m-day="${orderDay(3)}"]`).click();
+    const card = page.locator('[data-m-order="ord-main"]');
+    await expect(card).toBeVisible();
+    await expect(card).toContainText("laura kim");
+    await expect(card).toContainText("locbl");
+    await expect(card).toContainText("第1/2天");
+    // 只配了女资源：进度显示缺的
+    await expect(card).toContainText("男0/1 女1/1");
+    // 地址栏跟着记住这天，刷新还是它
+    await expect(page).toHaveURL(new RegExp(`day=${orderDay(3)}`));
+    await page.reload();
+    await expect(page.locator('[data-m-order="ord-main"]')).toBeVisible();
+    // 别的日子的单不在这儿
+    await expect(page.locator('[data-m-order="ord-short"]')).toHaveCount(0);
+    // 卡片铺满宽度，整页不横滑
+    expect((await page.locator('[data-m-order="ord-main"]').boundingBox())!.width).toBeGreaterThan(340);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   });
 
-  test("排期总览：日历能长到一整屏（减掉顶栏），不是视口减掉上面那一坨", async ({ page }) => {
-    await goto(page, "/admin/overview");
-    await page.locator("body[data-overview-ready]").waitFor();
-    const cal = page.locator(".cal-scroll");
-    const bar = (await page.locator(".admin-topbar").boundingBox())!;
-    // 日历上面的统计 / 筛选 / 图例在手机上占了大半屏
-    expect((await cal.boundingBox())!.y).toBeGreaterThan(844 * 0.3);
-    // 原来按「视口减掉日历上面那一坨」算，手机上只剩 240 那条下限，底下大半屏空着。
-    // 现在上限 = 视口减掉吸顶的顶栏：页面一推过筛选，日历正好铺满一屏
-    // 是 height 不是 maxHeight：单子少也撑到底（fillViewport.ts）
-    const maxH = () => cal.evaluate((el) => parseFloat(getComputedStyle(el).height));
-    await expect.poll(maxH).toBeGreaterThanOrEqual(844 - bar.height - 10);
-    await expect.poll(maxH).toBeLessThanOrEqual(844 - bar.height);
-    // 地址栏收起 / 展开这种只改视口高度的，也得跟着重算
-    await page.setViewportSize({ width: 390, height: 700 });
-    await expect.poll(maxH).toBeLessThanOrEqual(700 - bar.height);
+  test("排期总览：点单子弹出详情，有已配的资源和能配的候选；点遮罩关掉", async ({ page }) => {
+    await goto(page, `/admin/overview?day=${orderDay(3)}`);
+    await page.locator('[data-m-order="ord-main"]').click();
+    const sheet = page.locator('[data-m-sheet="ord-main"]');
+    await expect(sheet).toBeVisible();
+    await expect(sheet.locator('[data-m-assigned="sara lee"]')).toBeVisible();
+    // 缺一张男资源：jordan 是候选；女资源配齐了，女资源不该出现
+    await expect(sheet.locator('[data-m-candidate="jordan doe"]')).toBeVisible();
+    await expect(sheet.locator("[data-m-candidate]").filter({ hasText: "女 ·" })).toHaveCount(0);
+    // 点照片是放大看，不配（候选整行是「配上」，点照片不能顺手配了）
+    await sheet.locator('[data-m-candidate="jordan doe"] img').click();
+    const big = page.getByRole("img", { name: "jordan doe 的照片" }).last();
+    await expect(big).toBeVisible();
+    expect((await big.boundingBox())!.width).toBeGreaterThan(250);
+    await big.click();
+    await expect(sheet.locator('[data-m-candidate="jordan doe"]')).toBeVisible();
+    await expect(sheet.locator('[data-m-assigned="jordan doe"]')).toHaveCount(0);
+    // 底下那页不跟着滚，关掉还原
+    expect(await page.evaluate(() => document.body.style.overflow)).toBe("hidden");
+    await page.mouse.click(195, 30);
+    await expect(sheet).toHaveCount(0);
+    expect(await page.evaluate(() => document.body.style.overflow)).toBe("");
+  });
+
+  test("排期总览：手机上建单 → 自动打开它 → 分配 → 改状态和金额保存", async ({ page }) => {
+    const d = orderDay(16);
+    await goto(page, `/admin/overview?day=${d}`);
+    await page.locator("[data-m-new-btn]").click();
+    const form = page.locator("[data-m-new]");
+    await form.locator('input[name="customer_name"]').fill("手机新客");
+    await form.locator('input[name="location"]').fill("locbl");
+    await form.locator('input[name="start"]').fill(d);
+    await form.locator('input[name="end"]').fill(d);
+    await form.locator('input[name="male"]').fill("1");
+    await form.locator('input[name="amount"]').fill("90");
+    await form.getByRole("button", { name: "创建" }).click();
+    await expect(form).toHaveCount(0);
+
+    // 建完直接打开这一单的详情，接着分配
+    const sheet = page.locator("[data-m-sheet]");
+    await expect(sheet).toBeVisible();
+    await expect(sheet).toContainText("手机新客");
+    // 点整行就配上
+    await sheet.locator('[data-m-candidate="zolan"]').click();
+    await expect(sheet.locator('[data-m-assigned="zolan"]')).toBeVisible();
+    await expect(sheet).toContainText("✓ 已配齐");
+
+    await sheet.getByLabel("状态").selectOption("pendingPayment");
+    await sheet.locator('input[inputmode="decimal"]').fill("99");
+    await sheet.getByRole("button", { name: "保存" }).click();
+    // 存完（没有没存的改动了）按钮变灰，再关
+    await expect(sheet.getByRole("button", { name: /保存|已保存/ })).toBeDisabled();
+    await page.mouse.click(195, 30);
+    await expect(sheet).toHaveCount(0);
+    // 列表上的资源片是新值（只拉这一单合进来，不整页刷新）
+    const card = page.locator("[data-m-order]").filter({ hasText: "手机新客" });
+    await expect(card).toContainText("$99");
+    await expect(card).toContainText("待付款");
+    await expect(card).toContainText("zolan");
+
+    // 改日期（1 天 → 2 天）、改人数（1 男 → 2 男）：没手改总价，总价跟着算 $99 × 2 天 × 2 人 = $396
+    await card.click();
+    const sheet2 = page.locator("[data-m-sheet]");
+    await sheet2.getByLabel("结束").fill(orderDay(17));
+    await sheet2.getByLabel("男", { exact: true }).fill("2");
+    await sheet2.getByRole("button", { name: "保存" }).click();
+    await expect(sheet2.getByRole("button", { name: /保存|已保存/ })).toBeDisabled();
+    await page.mouse.click(195, 30);
+    await expect(card).toContainText("男1/2");
+    await expect(card).toContainText("第1/2天");
+    await expect(card).toContainText("$396");
+
+    // 谁的单：建单时记的是当前身份 Admin1，改成 admin2，存完再打开还是 admin2
+    await card.click();
+    const sheet3 = page.locator("[data-m-sheet]");
+    await expect(sheet3.getByLabel("谁的单")).toHaveValue("admin-admin1");
+    await sheet3.getByLabel("谁的单").selectOption("admin-admin2");
+    await sheet3.getByRole("button", { name: "保存" }).click();
+    await expect(sheet3.getByRole("button", { name: /保存|已保存/ })).toBeDisabled();
+    await page.mouse.click(195, 30);
+    await card.click();
+    await expect(page.locator("[data-m-sheet]").getByLabel("谁的单")).toHaveValue("admin-admin2");
   });
 
   for (const path of ["/admin/matches", "/admin/referrals"]) {
@@ -147,4 +226,26 @@ test("桌面宽屏：样子不变，没有顶栏，导航和对外页面照旧�
   expect(nav.x).toBe(0);
   expect(nav.width).toBe(300);
   await expect(page.locator(".public-rail")).toBeVisible();
+});
+
+// 手机横过来比 768 宽（iPhone Pro Max 横屏约 930），排期总览也还是手机版，不跳成日历（2026-12-01 用户定的）
+test.describe("手机横屏", () => {
+  test.use({
+    viewport: { width: 932, height: 430 },
+    userAgent:
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
+    hasTouch: true,
+  });
+  test("排期总览：横屏照样是手机版", async ({ page }) => {
+    await goto(page, "/admin/overview");
+    await page.locator("[data-mobile-overview]").waitFor();
+    await expect(page.locator(".cal-scroll")).toHaveCount(0);
+  });
+});
+
+test("电脑上窗口比 768 宽：排期总览还是日历", async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 800 });
+  await goto(page, "/admin/overview");
+  await page.locator(".cal-scroll").waitFor();
+  await expect(page.locator("[data-mobile-overview]")).toHaveCount(0);
 });

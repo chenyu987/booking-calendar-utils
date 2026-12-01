@@ -32,7 +32,10 @@ export const ADMIN_MOBILE_CSS = [
   // 输入框 / 下拉别超过屏宽（Match 页那个「选 Resource」下拉选项很长，会把框撑出屏外）
   ".admin-main select,.admin-main input{max-width:100%}",
   // 排期总览：筛选那一排换行；资源面板展开时浮在日历上，收起后只剩那根 14px 的条
-  ".ov-filters,.ov-filters>form{flex-wrap:wrap}",
+  // 表单在排版里「隐身」（display:contents）：几个下拉和表单外面那个类型开关排成一串一起换行，
+  // 类型补到上一行的空位里。不然表单整块先换行、类型单独掉到最底下一行（2026-12-01 用户要挪上去）。
+  // !important：FilterForm 身上有行内的 display:flex
+  ".ov-filters{flex-wrap:wrap}.ov-filters>form{display:contents!important}",
   "#resource-panel[data-expanded]{position:fixed;top:45px;left:0;bottom:0;z-index:800;" +
     "width:min(320px,88vw)!important;margin:0!important;padding:10px;box-sizing:border-box;" +
     "overflow-y:auto;background:var(--bg);border-right:1px solid var(--border);box-shadow:4px 0 16px rgba(0,0,0,.15)}",
@@ -47,3 +50,12 @@ export const ADMIN_MOBILE_CSS = [
   ".assign-bar>span:first-child{flex-basis:100%}",
   "}",
 ].join("");
+
+/**
+ * 服务端按 User-Agent 猜是不是手机：排期总览只决定首屏画手机版还是日历，
+ * 挂上以后以真实屏宽为准（app/admin/overview/useIsMobile.ts）。
+ * 放这儿不放 useIsMobile.ts：那个是 "use client" 模块，服务端 import 到的是个客户端引用，调不了
+ */
+export function looksLikePhone(userAgent: string | null | undefined): boolean {
+  return /iPhone|iPod|Android.*Mobile|Mobile Safari|Windows Phone/i.test(userAgent ?? "");
+}
