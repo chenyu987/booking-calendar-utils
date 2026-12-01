@@ -133,7 +133,7 @@ export default async function ProvidersAdminPage(
             原生 <details>，不用客户端组件；收起来时里面的框照样在表单里，填了的照样提交 */}
         <details className="addr-pop" style={{ position: "relative" }}>
           <summary style={addrSummaryStyle}>地址 ▾</summary>
-          <div style={addrPanelStyle}>
+          <div className="addr-pop-panel" style={addrPanelStyle}>
             <AddressFields value={null} inputStyle={{ ...inputStyle, width: "100%", boxSizing: "border-box" }} labelStyle={addrLabelStyle} layout="stack" />
           </div>
         </details>

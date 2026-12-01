@@ -36,6 +36,9 @@ export const ADMIN_MOBILE_CSS = [
   // 类型补到上一行的空位里。不然表单整块先换行、类型单独掉到最底下一行（2026-12-01 用户要挪上去）。
   // !important：FilterForm 身上有行内的 display:flex
   ".ov-filters{flex-wrap:wrap}.ov-filters>form{display:contents!important}",
+  // Provider 管理「新增」那排的「地址 ▾」浮出来的小面板：桌面上贴着按钮往右长 260px，手机上按钮换行到靠右，
+  // 面板伸出屏外（599px），右半边点不着。手机上改成左右各留 16px 铺满屏宽；top 不设 = 还在按钮正下方
+  ".addr-pop-panel{position:fixed!important;left:16px!important;right:16px!important;width:auto!important;top:auto!important;box-sizing:border-box}",
   "#resource-panel[data-expanded]{position:fixed;top:45px;left:0;bottom:0;z-index:800;" +
     "width:min(320px,88vw)!important;margin:0!important;padding:10px;box-sizing:border-box;" +
     "overflow-y:auto;background:var(--bg);border-right:1px solid var(--border);box-shadow:4px 0 16px rgba(0,0,0,.15)}",

@@ -6,7 +6,9 @@ import type { OverviewModel } from "@/lib/overviewModel";
 import { displayName } from "@/lib/person";
 import { formatParty } from "@/lib/party";
 import { computeNeed, formatNeed } from "@/lib/assignment";
-import { contiguousRuns, DATE_INPUT_MAX, formatDayRanges } from "@/lib/dates";
+import { contiguousRuns, DATE_INPUT_MAX, dateRangeToArray, formatDayRanges } from "@/lib/dates";
+import { autoTotal, defaultDayPrice, rescaleAmount, type DayPrices } from "@/lib/pricing";
+import type { ItemMode } from "@/lib/itemMode";
 import { parseCount } from "@/lib/party";
 import { statusColor, statusOptions } from "@/lib/orderStatus";
 import { isUnknownLocation, locationHintFor } from "@/lib/locations";
@@ -32,6 +34,8 @@ export default function MobileOrderSheet({
   admins,
   primaryAdminId,
   today,
+  itemMode,
+  dayPrices,
   onClose,
 }: {
   orderId: string;
@@ -41,6 +45,9 @@ export default function MobileOrderSheet({
   primaryAdminId: string | null;
   /** 今天（服务端定的）：持有人踪迹里哪几段算过去了 */
   today: string;
+  /** 原来没总价、改了人数 / 日期时按默认单价算 */
+  itemMode: ItemMode;
+  dayPrices: DayPrices;
   onClose: () => void;
 }) {
   const router = useRouter();
@@ -89,6 +96,8 @@ export default function MobileOrderSheet({
           note={editor?.note ?? ""}
           admins={admins}
           primaryAdminId={primaryAdminId}
+          itemMode={itemMode}
+          dayPrices={dayPrices}
           onSaved={() => refetchOrRefresh({ orders: [orderId], notes: [orderId] }, () => router.refresh())}
         />
         <AssignSection o={o} cards={cards} editor={editor} model={model} today={today} />
@@ -154,12 +163,17 @@ function EditForm({
   note: origNote,
   admins,
   primaryAdminId,
+  itemMode,
+  dayPrices,
   onSaved,
 }: {
   o: any;
   note: string;
   admins: Admin[];
   primaryAdminId: string | null;
+  /** 原来没总价时按默认单价算：地点认得出按地点，认不出看 Alpha / Beta 开关（lib/pricing.ts 的 defaultDayPrice） */
+  itemMode: ItemMode;
+  dayPrices: DayPrices;
   onSaved: () => Promise<boolean>;
 }) {
   // 这单算谁的：没写的算主要管理员的（lib/orderFrame.ts，跟色块边框、筛选同一个口径）
@@ -183,9 +197,34 @@ function EditForm({
   const [error, setError] = useState("");
   const [savedFlash, setSavedFlash] = useState(false);
 
+  // 总价没手改过：天数 / 人数一变，框里当场显示新算出来的，存的时候明确带上（不再交给服务端悄悄算）。
+  //   · 原来有总价 → 按比例（每人每天的价不变），跟服务端 rescaleAmount 同一份
+  //   · 原来是空的、或者原来 0 人算不出单价 → 设置里的每人每天默认价 × 天数 × 人数（跟建单表单同一套）
+  // 2026-12-01 抓到：建单时 0 人 → 总价空；详情里改成 1 男，服务端按「空 × 比例」还是空，总价就一直没了
+  const [amountTouched, setAmountTouched] = useState(false);
+  const origDays = (o.demand_days ?? []).length;
+  const origParty = (o.male_count ?? 0) + (o.female_count ?? 0);
+  const newDays = runs.every((r) => r.start && r.end && r.end >= r.start)
+    ? runs.reduce((n, r) => n + dateRangeToArray(r.start, r.end).length, 0)
+    : origDays;
+  const newParty = parseCount(male) + parseCount(female);
+  const sizeChanged = newDays !== origDays || newParty !== origParty;
+  let autoAmount = origAmount;
+  if (sizeChanged) {
+    const scaled = origAmount !== "" && origDays * origParty > 0
+      ? rescaleAmount(Number(origAmount), { days: origDays, party: origParty }, { days: newDays, party: newParty })
+      : null;
+    const perDay = defaultDayPrice(o.location, itemMode, dayPrices);
+    autoAmount =
+      scaled != null
+        ? String(scaled)
+        : (autoTotal(perDay == null ? "" : String(perDay), newDays, newParty) ?? origAmount);
+  }
+  const shownAmount = amountTouched ? amount : autoAmount;
+
   const changes: Record<string, unknown> = {};
   if (status !== (o.status ?? "")) changes.status = status;
-  if (amount.trim() !== origAmount) changes.amount = amount.trim() === "" ? null : Number(amount);
+  if (shownAmount.trim() !== origAmount) changes.amount = shownAmount.trim() === "" ? null : Number(shownAmount);
   if (note.trim() !== origNote.trim()) changes.note = note;
   if (adminId && adminId !== origAdminId) changes.admin_id = adminId;
   // 人数：save-field 要两个一起给；没手改总价的话它按每人每天的价钱把总价跟着算（跟电脑版一样）
@@ -197,7 +236,7 @@ function EditForm({
   // 每段结束不早于开始；段和段之间不重叠、按先后排（不然改完两段并成一段，后一段就找不到了）
   const datesBad = runs.some((r, i) => !r.start || !r.end || r.end < r.start || (i > 0 && r.start <= runs[i - 1].end));
   const dirty = Object.keys(changes).length > 0 || changedRuns.length > 0;
-  const amountBad = amount.trim() !== "" && !(Number.isFinite(Number(amount)) && Number(amount) >= 0);
+  const amountBad = shownAmount.trim() !== "" && !(Number.isFinite(Number(shownAmount)) && Number(shownAmount) >= 0);
 
   async function save() {
     if (!dirty || amountBad || datesBad) return;
@@ -263,9 +302,13 @@ function EditForm({
         <label style={{ width: 120 }}>
           <div style={fieldLabel}>总价 $</div>
           <input
+            aria-label="总价"
             inputMode="decimal"
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
+            value={shownAmount}
+            onChange={(e) => {
+              setAmount(e.target.value);
+              setAmountTouched(true);
+            }}
             style={{ ...fieldInput, borderColor: amountBad ? "var(--danger)" : undefined }}
           />
         </label>
@@ -402,6 +445,13 @@ function AssignSection({
       (!sex || c.hint.startsWith(sex))
   );
   const bothSexes = need.maleGap > 0 && need.femaleGap > 0;
+  // 「撤掉」点了一下、等着再点一下确认的那个资源。3 秒不点就变回来（别让一个红按钮一直挂着）
+  const [confirming, setConfirming] = useState<string | null>(null);
+  useEffect(() => {
+    if (!confirming) return;
+    const t = setTimeout(() => setConfirming(null), 3000);
+    return () => clearTimeout(t);
+  }, [confirming]);
 
   async function call(resourceId: string, op: "add" | "remove") {
     setBusy(resourceId);
@@ -454,22 +504,32 @@ function AssignSection({
               <Avatar path={s.holder_photo_path} name={s.holder_name} onZoom={setZoom} />
               <HolderLines s={s} bookings={model.bookingsByResource.get(s.id) ?? []} today={today} />
               {clashOf.get(s.id) && <span style={{ fontSize: 12, color: "var(--danger)", flexShrink: 0 }}>⚠ 撞单</span>}
+              {/* 确认做在按钮上，**不用 window.confirm**：Claude 自带的浏览器会把原生弹窗当「取消」，
+                  点了跟没点一样（2026-12-01 用户在那儿点「撤掉」没反应）。电脑版「删除这单」早就是这么做的：
+                  点一下变红「确认撤掉」，再点一下才撤；3 秒不点自己变回来 */}
               <button
                 type="button"
+                aria-label={confirming === s.id ? `确认撤掉 ${s.holder_name}` : `撤掉 ${s.holder_name}`}
                 disabled={busy !== null}
                 onClick={() => {
-                  if (window.confirm(`把 ${s.holder_name} 的资源从这单撤掉？`)) call(s.id, "remove");
+                  if (confirming === s.id) {
+                    setConfirming(null);
+                    call(s.id, "remove");
+                  } else {
+                    setConfirming(s.id);
+                  }
                 }}
                 style={{
                   fontSize: 14,
                   padding: "6px 10px",
                   borderRadius: 8,
-                  border: "1px solid var(--border-strong)",
-                  background: "var(--surface)",
-                  color: "var(--danger)",
+                  flexShrink: 0,
+                  border: confirming === s.id ? "1px solid var(--danger)" : "1px solid var(--border-strong)",
+                  background: confirming === s.id ? "var(--danger)" : "var(--surface)",
+                  color: confirming === s.id ? "var(--on-solid)" : "var(--danger)",
                 }}
               >
-                {busy === s.id ? "…" : "撤掉"}
+                {busy === s.id ? "…" : confirming === s.id ? "确认撤掉" : "撤掉"}
               </button>
             </div>
           ))}

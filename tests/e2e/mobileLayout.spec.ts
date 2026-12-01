@@ -14,6 +14,25 @@ async function goto(page: Page, path: string) {
   await page.goto(BASE + path);
 }
 
+/**
+ * 手机测试建出来的单，测完切回电脑宽度在排期总览上删掉（手机版没有删单）。
+ * **必须删**：假库整套 e2e 共用一份、不复原，这个文件排在 overview.spec 前面跑 ——
+ * 留着的单子会把那边的复制粘贴、实时更新几条测试撞红（2026-12-01 main 上就这么红过）
+ */
+async function deleteOnDesktop(page: Page, customerName: string) {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.goto(BASE + "/admin/overview");
+  await page.locator("body[data-overview-ready]").waitFor({ state: "attached" });
+  await page.locator("a[data-order-id]").filter({ hasText: customerName }).first().click();
+  const deleted = page.waitForResponse((r) => r.request().method() === "POST" && !!r.request().headers()["next-action"]);
+  await page.getByText("删除这单").click();
+  await page.getByText("再点一下确认删除").click();
+  await deleted;
+  await page.goto(BASE + "/admin/overview");
+  await page.locator("body[data-overview-ready]").waitFor({ state: "attached" });
+  await expect(page.locator("a[data-order-id]").filter({ hasText: customerName })).toHaveCount(0);
+}
+
 test.describe("手机窄屏", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
@@ -187,7 +206,46 @@ test.describe("手机窄屏", () => {
     await expect(sheet3.getByRole("button", { name: /保存|已保存/ })).toBeDisabled();
     await page.mouse.click(195, 30);
     await card.click();
-    await expect(page.locator("[data-m-sheet]").getByLabel("谁的单")).toHaveValue("admin-admin2");
+    const sheet4 = page.locator("[data-m-sheet]");
+    await expect(sheet4.getByLabel("谁的单")).toHaveValue("admin-admin2");
+
+    // 撤掉：点一下变「确认撤掉」，再点才撤，**不弹原生确认框**（Claude 自带的浏览器会把它当「取消」，
+    // 2026-12-01 用户在那儿点了没反应）。撤完界面当场少一张
+    let dialogs = 0;
+    page.on("dialog", (dl) => (dialogs++, dl.dismiss()));
+    await sheet4.getByRole("button", { name: "撤掉 zolan" }).click();
+    await expect(sheet4.locator('[data-m-assigned="zolan"]')).toBeVisible();
+    await sheet4.getByRole("button", { name: "确认撤掉 zolan" }).click();
+    await expect(sheet4.locator('[data-m-assigned="zolan"]')).toHaveCount(0);
+    expect(dialogs).toBe(0);
+
+    await deleteOnDesktop(page, "手机新客");
+  });
+
+  // 2026-12-01 抓到：建单时 0 人 → 总价空；详情里改成 1 男，总价还是空（服务端拿「空」去按比例算）。
+  // 现在详情里当场按默认单价算出来：locbl 是 Alpha，假库里 Alpha 每人每天 $40 × 1 天 × 1 人
+  test("排期总览：0 人建的单，详情里填上人数，总价当场算出来", async ({ page }) => {
+    const d = orderDay(18);
+    await goto(page, `/admin/overview?day=${d}`);
+    await page.locator("[data-m-new-btn]").click();
+    const form = page.locator("[data-m-new]");
+    await form.locator('input[name="customer_name"]').fill("手机零人");
+    await form.locator('input[name="location"]').fill("locbl");
+    await form.locator('input[name="start"]').fill(d);
+    await form.locator('input[name="end"]').fill(d);
+    await form.getByRole("button", { name: "创建" }).click();
+
+    const sheet = page.locator("[data-m-sheet]");
+    await expect(sheet).toContainText("手机零人");
+    await expect(sheet.getByLabel("总价")).toHaveValue("");
+    await sheet.getByLabel("男", { exact: true }).fill("1");
+    await expect(sheet.getByLabel("总价")).toHaveValue("40");
+    await sheet.getByRole("button", { name: "保存" }).click();
+    await expect(sheet.getByRole("button", { name: /保存|已保存/ })).toBeDisabled();
+    await page.mouse.click(195, 30);
+    await expect(page.locator("[data-m-order]").filter({ hasText: "手机零人" })).toContainText("$40");
+
+    await deleteOnDesktop(page, "手机零人");
   });
 
   for (const path of ["/admin/matches", "/admin/referrals"]) {

@@ -345,7 +345,7 @@ export default function MobileOverview({
         />
       )}
 
-      {openId && <MobileOrderSheet orderId={openId} model={model} admins={admins} primaryAdminId={primaryAdminId} today={today} onClose={closeSheet} />}
+      {openId && <MobileOrderSheet orderId={openId} model={model} admins={admins} primaryAdminId={primaryAdminId} today={today} itemMode={itemMode} dayPrices={newOrder.dayPrices} onClose={closeSheet} />}
     </div>
   );
 }
