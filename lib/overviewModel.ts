@@ -107,6 +107,20 @@ const shiftDay = (iso: string, delta: number) => {
   return d.toISOString().slice(0, 10);
 };
 
+/**
+ * 一单过不过日历和统计的筛选（类型开关、状态、谁的单、区域 / 地点）。**唯一出处**：
+ * 日子浮层里去年同期那几行（DayHoverCard）拿去年的单也走这一个，筛了 Admin1 的单，去年也只比 Admin1 的
+ */
+export function orderMatchesFilter(
+  o: { location?: string | null; status?: string | null; admin_id?: string | null },
+  p: Pick<OverviewParams, "itemMode" | "orderFilter" | "primaryAdminId">
+): boolean {
+  if (!orderInItemMode(o.location, p.itemMode)) return false;
+  if (p.orderFilter.status && o.status !== p.orderFilter.status) return false;
+  if (!matchesOrderAdmin(effectiveAdminId(o.admin_id ?? null, p.primaryAdminId), p.orderFilter.admin)) return false;
+  return matchesLocationFilter(o.location ?? null, p.orderFilter);
+}
+
 export function buildOverview(raw: OverviewRaw, p: OverviewParams) {
   const { season, isCurrentSeason, today, itemMode, admins, primaryAdminId, orderFilter } = p;
   const orders = raw.orders;
@@ -218,12 +232,7 @@ export function buildOverview(raw: OverviewRaw, p: OverviewParams) {
   const resourceTotal = modeResources.length;
 
   // 按区域 / 地点 / 状态 / 管理员 / 类型筛订单：**只筛日历和统计**，不筛资源面板那边的排期历史
-  const matchesOrderFilter = (o: any) => {
-    if (!orderInItemMode(o.location, itemMode)) return false;
-    if (orderFilter.status && o.status !== orderFilter.status) return false;
-    if (!matchesOrderAdmin(effectiveAdminId(o.admin_id, primaryAdminId), orderFilter.admin)) return false;
-    return matchesLocationFilter(o.location, orderFilter);
-  };
+  const matchesOrderFilter = (o: any) => orderMatchesFilter(o, { itemMode, orderFilter, primaryAdminId });
   const withDays = orders.filter(
     (o: any) => o.demand_days && o.demand_days.length > 0 && matchesOrderFilter(o)
   );

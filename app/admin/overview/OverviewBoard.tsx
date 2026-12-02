@@ -3,7 +3,7 @@
 import { useEffect, useMemo } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { buildOverview, type OverviewParams, type OverviewRaw } from "@/lib/overviewModel";
+import { buildOverview, orderMatchesFilter, type OverviewParams, type OverviewRaw } from "@/lib/overviewModel";
 import { isWeekend, shortLabel } from "@/lib/dates";
 import { isPeakDate } from "@/lib/peakDates";
 import { BAND_GAP, COL_WIDTH } from "@/lib/bandDays";
@@ -130,12 +130,19 @@ export default function OverviewBoard({
   // 地址栏上 ?assign= 的那单（不在这季 / 被筛掉了就当没有）
   const assigningId = serverAssigningId && model.panelOrders[serverAssigningId] ? serverAssigningId : null;
   const serverAssigningIdForBands = assigningId;
+  // 日子浮层里去年同期的单过的筛选：跟上面 model 里今年的单是同一个函数、同一组条件
+  const lastYearMatches = useMemo(
+    () => (o: Parameters<typeof orderMatchesFilter>[0]) =>
+      orderMatchesFilter(o, { itemMode: params.itemMode, orderFilter: query.orderFilter, primaryAdminId: params.primaryAdminId }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [params.itemMode, params.primaryAdminId, filterKey]
+  );
 
   const mobile = useIsMobile(initialMobile);
   if (mobile) {
     // 手机上换一种排法（按天列表 + 底部详情），数据还是这一份模型。见 MobileOverview.tsx
     return (
-      <MobileOverview model={model} today={today} filters={filters} newOrder={newOrder} itemMode={params.itemMode} admins={params.admins} primaryAdminId={params.primaryAdminId} />
+      <MobileOverview model={model} today={today} filters={filters} newOrder={newOrder} itemMode={params.itemMode} admins={params.admins} primaryAdminId={params.primaryAdminId} lastYearMatches={lastYearMatches} />
     );
   }
 
@@ -330,7 +337,7 @@ export default function OverviewBoard({
 
       {/* 停在日期格上浮出这一天的小结（几男几女、截至这天的周 / 月 / 季）。
           跟顶上统计用同一批单子，跟着筛选走 */}
-      <DayHoverCard orders={model.withDays} notes={noteByDay} />
+      <DayHoverCard orders={model.withDays} notes={noteByDay} matches={lastYearMatches} />
 
       {/* 分配态（编辑一单）全在浏览器里：点色块当场画编辑框、资源清单、浮动条，
           退出当场画回普通态、后台存 */}

@@ -120,6 +120,34 @@ test.describe("手机窄屏", () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   });
 
+  // 当天小结的去年同期（跟电脑版浮层同一份 ./lastYear.ts）：收着不显示、也不去拿；展开了才拿、才显示
+  test("排期总览手机版：小结展开了才有去年同期，收着不去拿", async ({ page }) => {
+    let asked = 0;
+    await page.route("**/admin/overview/last-year?**", async (route) => {
+      asked += 1;
+      const d = orderDay(3);
+      const back = new Date(`${d}T00:00:00Z`);
+      back.setUTCDate(back.getUTCDate() - 364);
+      const ly = back.toISOString().slice(0, 10);
+      await route.fulfill({
+        json: { orders: [{ demand_days: [ly], amount: 100000, status: "created", male_count: 1, female_count: 0, location: null, admin_id: null }] },
+      });
+    });
+    // 小结收着（这台手机记在 localStorage）
+    await page.addInitScript(() => localStorage.setItem("m_day_summary_open", "0"));
+    await goto(page, `/admin/overview?day=${orderDay(3)}`);
+    const sum = page.locator("[data-m-day-summary]");
+    await sum.waitFor();
+    await expect(sum.locator("[data-last-year]").first()).toBeHidden();
+    expect(asked).toBe(0);
+    await sum.locator("summary").click();
+    // 标题第二行：单数、「·」、金额各占一格（跟上面今年那行对齐），所以分开找
+    await expect(sum.locator("summary [data-last-year]").filter({ hasText: "1 单" })).toBeVisible();
+    await expect(sum.locator("summary [data-last-year]").filter({ hasText: "$100,000" })).toBeVisible();
+    await expect(sum.locator('[data-delta="down"]').first()).toBeVisible();
+    expect(asked).toBe(1);
+  });
+
   test("排期总览：点单子弹出详情，有已配的资源和能配的候选；点遮罩关掉", async ({ page }) => {
     await goto(page, `/admin/overview?day=${orderDay(3)}`);
     await page.locator('[data-m-order="ord-main"]').click();

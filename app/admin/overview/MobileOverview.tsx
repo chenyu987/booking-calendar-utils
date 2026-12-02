@@ -11,7 +11,8 @@ import { isPeakDate } from "@/lib/peakDates";
 import { statusColor, STATUS_LABELS } from "@/lib/orderStatus";
 import { isUnknownLocation } from "@/lib/locations";
 import { MOBILE_BREAKPOINT } from "@/lib/adminMobile";
-import { daySummary, type DayOrder, type Tally } from "@/lib/daySummary";
+import { change, daySummary, type DayOrder, type Tally } from "@/lib/daySummary";
+import { deltaView, useLastYearSummary, type LastYearOrder } from "./lastYear";
 import MobileOrderSheet from "./MobileOrderSheet";
 import MobileNewOrderSheet from "./MobileNewOrderSheet";
 import type { DayPrices } from "@/lib/pricing";
@@ -33,6 +34,14 @@ import type { Admin } from "@/lib/admins";
 
 const SUM_OPEN_KEY = "m_day_summary_open";
 
+// 当天小结标题那两行（今年 / 去年同期）的列：单数 | · | 金额 | 几男几女。两行用同一份，才对得齐
+const HEAD_COUNT: React.CSSProperties = { paddingRight: 4, whiteSpace: "nowrap" };
+const HEAD_DOT: React.CSSProperties = { paddingRight: 4 };
+const HEAD_AMOUNT: React.CSSProperties = { paddingRight: 14, whiteSpace: "nowrap" };
+const HEAD_PEOPLE: React.CSSProperties = { paddingRight: 14, whiteSpace: "nowrap" };
+/** 去年同期那行：灰、小一号 */
+const HEAD_LAST: React.CSSProperties = { fontSize: 12, color: "var(--text-faint)" };
+
 export default function MobileOverview({
   model,
   today,
@@ -41,6 +50,7 @@ export default function MobileOverview({
   itemMode,
   admins,
   primaryAdminId,
+  lastYearMatches,
 }: {
   model: OverviewModel;
   today: string;
@@ -50,6 +60,8 @@ export default function MobileOverview({
   /** 详情里「谁的单」下拉 */
   admins: Admin[];
   primaryAdminId: string | null;
+  /** 去年同期的单过的筛选（跟今年的单同一个，OverviewBoard 给） */
+  lastYearMatches: (o: LastYearOrder) => boolean;
   /** 筛选那一排（服务端画的；标题旁「筛选」按钮收起 / 展开它） */
   filters: React.ReactNode;
 }) {
@@ -127,8 +139,10 @@ export default function MobileOverview({
   // 这天小结（在滑几男几女、这天几单多少钱、截至这天本周 / 本月 / 本季）：
   // 跟电脑版鼠标停在日期格上那个资源（DayHoverCard）同一份算法，lib/daySummary.ts，两边的数一样
   const sum = useMemo(() => daySummary(withDays as DayOrder[], day), [withDays, day]);
+  // 去年同期（跟电脑版浮层同一份，./lastYear.ts）：**展开了才显示，也展开了才去拿**（2026-12-02 用户要的）
   // 小结展开没有：首屏一律收着（服务端不知道 localStorage），挂上以后按这台手机记的来
   const [sumOpen, setSumOpen] = useState(false);
+  const { ly, pending } = useLastYearSummary(sumOpen ? day : null, lastYearMatches);
   useEffect(() => {
     try {
       if (localStorage.getItem(SUM_OPEN_KEY) === "1") setSumOpen(true);
@@ -258,29 +272,71 @@ export default function MobileOverview({
             listStyle: "none",
             cursor: "pointer",
             padding: "9px 12px",
-            display: "flex",
-            gap: 14,
-            flexWrap: "wrap",
+            // 一张 grid 两行：今年这天 / 去年同期这天（展开了才有）。单数、「·」、金额、几男几女各占一列，
+            // 两行上下对得齐，「·」和「$」也对着（2026-12-02 用户要的）。差多少在后面，收起 / 更多 在最右。
+            // 列之间的空隙写在格子自己的 padding 上（单数和金额贴着「·」，金额和男女之间空一截）
+            display: "grid",
+            gridTemplateColumns: "max-content max-content max-content max-content minmax(0, 1fr) max-content",
+            rowGap: 2,
             alignItems: "baseline",
             fontSize: 14,
           }}
         >
-          <span>
-            {/* 不写「这天」：上面标题就是这一天的日期 */}
-            <b>{sum.day.count}</b> 单 · <b>${sum.day.amount.toLocaleString()}</b>
+          {/* 不写「这天」：上面标题就是这一天的日期 */}
+          <span style={HEAD_COUNT}>
+            <b>{sum.day.count}</b> 单
           </span>
-          <span>
+          <span style={HEAD_DOT}>·</span>
+          <span style={HEAD_AMOUNT}>
+            <b>${sum.day.amount.toLocaleString()}</b>
+          </span>
+          <span style={HEAD_PEOPLE}>
             男 <b>{sum.male}</b> 女 <b>{sum.female}</b>
           </span>
-          <span style={{ flex: 1 }} />
-          <span style={{ fontSize: 12, color: "var(--text-faint)" }}>{sumOpen ? "收起 ▴" : "更多 ▾"}</span>
+          <span />
+          <span style={{ fontSize: 12, color: "var(--text-faint)", paddingLeft: 8 }}>{sumOpen ? "收起 ▴" : "更多 ▾"}</span>
+          {/* 去年同期这一天（灰字，不写「去年」两个字，跟电脑版一样）。人数只写去年几男几女，不算差多少（用户说手机上不要） */}
+          {sumOpen &&
+            (pending || !ly ? (
+              <span data-last-year style={{ gridColumn: "1 / -1", fontSize: 12, color: "var(--text-faint)" }}>
+                {pending}
+              </span>
+            ) : (
+              <>
+                {ly.day.count === 0 && ly.day.amount === 0 ? (
+                  <span data-last-year style={{ ...HEAD_LAST, gridColumn: "1 / 4" }}>
+                    去年无
+                  </span>
+                ) : (
+                  <>
+                    <span data-last-year style={{ ...HEAD_LAST, ...HEAD_COUNT }}>
+                      {ly.day.count} 单
+                    </span>
+                    <span style={{ ...HEAD_LAST, ...HEAD_DOT }}>·</span>
+                    <span data-last-year style={{ ...HEAD_LAST, ...HEAD_AMOUNT }}>
+                      ${ly.day.amount.toLocaleString()}
+                    </span>
+                  </>
+                )}
+                <span style={{ ...HEAD_LAST, ...HEAD_PEOPLE }}>
+                  {ly.male + ly.female > 0 ? `男 ${ly.male} 女 ${ly.female}` : ""}
+                </span>
+                {/* 差多少可以占到「收起」底下那一格，窄屏上少折一次行 */}
+                <span style={{ gridColumn: "5 / -1", fontSize: 12 }}>
+                  {!(ly.day.count === 0 && ly.day.amount === 0) && (
+                    <DeltaText d={change(sum.day.amount, ly.day.amount)} unit="$" first />
+                  )}
+                </span>
+              </>
+            ))}
         </summary>
         <div style={{ padding: "0 12px 10px" }}>
-          <div style={{ fontSize: 11, color: "var(--text-faint)", margin: "0 0 4px" }}>截至这天</div>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 6 }}>
-            <SumTile label="本周" t={sum.weekToDate} />
-            <SumTile label="本月" t={sum.monthToDate} />
-            <SumTile label="本季" t={sum.seasonToDate} />
+          {/* 三个框一样大（1fr），但每个至少放得下自己的内容（max-content）：375 宽的手机上
+              本季「$14,825 105单」比另外两格长，那格宽几像素，别的不变（2026-12-02 用户要的：一样大、上下对齐） */}
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(max-content, 1fr))", gap: 6 }}>
+            <SumTile label="本周" t={sum.weekToDate} prev={ly?.weekToDate} pending={pending} />
+            <SumTile label="本月" t={sum.monthToDate} prev={ly?.monthToDate} pending={pending} />
+            <SumTile label="本季" t={sum.seasonToDate} prev={ly?.seasonToDate} pending={pending} />
           </div>
         </div>
       </details>
@@ -436,12 +492,66 @@ function OrderCard({
   );
 }
 
-function SumTile({ label, t }: { label: string; t: Tally }) {
+function SumTile({ label, t, prev, pending }: { label: string; t: Tally; prev?: Tally; pending: string | null }) {
+  const none = prev && prev.count === 0 && prev.amount === 0;
   return (
-    <div style={{ padding: "6px 8px", borderRadius: 8, background: "var(--surface)", border: "1px solid var(--border)" }}>
+    <div style={{ padding: "6px", borderRadius: 8, background: "var(--surface)", border: "1px solid var(--border)" }}>
       <div style={{ fontSize: 11, color: "var(--text-muted)" }}>{label}</div>
-      <div style={{ fontSize: 15, fontWeight: 600 }}>${t.amount.toLocaleString()}</div>
-      <div style={{ fontSize: 12, color: "var(--text-muted)" }}>{t.count} 单</div>
+      {/* 金额在左、单数在右，今年和去年同期（灰字）两行的单数右对齐、上下对得齐（2026-12-02 用户要的）。
+          不折行：放不下由外面那张 grid 把这一格撑宽（minmax(max-content, 1fr)） */}
+      <AmountCount style={{ fontSize: 15, fontWeight: 600 }} amount={t.amount} count={t.count} countColor="var(--text-muted)" countSize={12} />
+      {pending || !prev || none ? (
+        <div data-last-year style={{ fontSize: 11, color: "var(--text-faint)", marginTop: 3 }}>
+          {pending || !prev ? pending : "去年无"}
+        </div>
+      ) : (
+        <div data-last-year style={{ marginTop: 3 }}>
+          <AmountCount style={{ fontSize: 11, color: "var(--text-faint)" }} amount={prev.amount} count={prev.count} />
+        </div>
+      )}
+      {!pending && prev && !none && (
+        <div style={{ fontSize: 11 }}>
+          <DeltaText d={change(t.amount, prev.amount)} unit="$" first />
+        </div>
+      )}
     </div>
+  );
+}
+
+/** 小结格子里的一行：$金额 靠左、N 单 靠右（右边对齐，两行字号不同也对得齐） */
+function AmountCount({
+  amount,
+  count,
+  style,
+  countColor,
+  countSize,
+}: {
+  amount: number;
+  count: number;
+  style: React.CSSProperties;
+  countColor?: string;
+  countSize?: number;
+}) {
+  return (
+    <div style={{ ...style, display: "flex", alignItems: "baseline", columnGap: 4, whiteSpace: "nowrap" }}>
+      <span>${amount.toLocaleString()}</span>
+      <span style={{ marginLeft: "auto", fontSize: countSize, fontWeight: 400, ...(countColor ? { color: countColor } : {}) }}>
+        {/* 跟日期条上一样写「12单」不带空格：一格才百来像素，省下的几像素让本季那格也放得下 */}
+        {count}单
+      </span>
+    </div>
+  );
+}
+
+/** 差多少：涨绿跌红（./lastYear.ts 的 deltaView，跟电脑版同一份） */
+function DeltaText({ d, unit, first }: { d: ReturnType<typeof change>; unit: "$" | "人"; first?: boolean }) {
+  const v = deltaView(d, unit);
+  return (
+    // 金额和百分比各自不断开，放不下时百分比整个折到下一行，不会撑出格子
+    <span data-delta={v.dir} style={{ color: v.color, fontWeight: 600, marginLeft: first ? 0 : 6 }}>
+      <span style={{ whiteSpace: "nowrap" }}>{v.amount}</span>
+      {v.pct ? " " : ""}
+      {v.pct && <span style={{ whiteSpace: "nowrap" }}>{v.pct}</span>}
+    </span>
   );
 }

@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { E2E_BASE } from "./base";
+import { sameDayLastYear } from "../../lib/daySummary";
 
 // 排期总览的浏览器测试。
 //
@@ -1435,6 +1436,45 @@ test("停在日期格上浮出这一天的小结，挪开就收起", async ({ pa
   await expect(card).toContainText("本季");
   await page.mouse.move(5, 5);
   await expect(card).toHaveCount(0);
+});
+
+// 浮层里每行底下的「去年同期」：去年的单是停上来才去 last-year 路由拿的（一次只读一季）。
+// 路由拦下来塞一单「去年同期那天」的（算法在 lib/daySummary.ts 有单测），这里只盯接线：
+// 拿回来真的画上了、取消的没算、跌了标红、同一季只拿一次
+test("日子浮层：去年同期按周几对齐，拿回来画在每行底下，涨跌带颜色", async ({ page }) => {
+  let asked = 0;
+  await page.route("**/admin/overview/last-year?**", async (route) => {
+    asked += 1;
+    const day = new URL(route.request().url()).searchParams.get("season");
+    expect(day).toMatch(/^\d{2}-\d{2}-(na|au)$/);
+    await route.fulfill({ json: { orders: lastYearOrders } });
+  });
+  let lastYearOrders: object[] = [];
+  await gotoOverview(page);
+  const cell = page.locator("[data-band-grid] > [data-day]:not([data-today])").filter({ visible: true }).nth(2);
+  const day = (await cell.getAttribute("data-day"))!;
+  // 去年同期那天一单 $100,000 —— 今年怎么都比它少，「这天」那行一定是跌
+  lastYearOrders = [
+    { demand_days: [sameDayLastYear(day)], amount: 100000, status: "created", male_count: 1, female_count: 0, location: null, admin_id: null },
+    // 取消的不算，跟今年一个口径
+    { demand_days: [sameDayLastYear(day)], amount: 5, status: "cancelled", male_count: 9, female_count: 9, location: null, admin_id: null },
+  ];
+  await cell.hover();
+  const card = page.locator(`[data-day-card="${day}"]`);
+  // 灰字那几行不带「去年」两个字（2026-12-02），在 [data-last-year] 里找
+  const last = card.locator("[data-last-year]");
+  await expect(last.filter({ hasText: "1 单 · $100,000" }).first()).toBeAttached();
+  await expect(last.filter({ hasText: "男 1 女 0" })).toHaveCount(1);
+  await expect(card).not.toContainText("去年 1 单");
+  await expect(card.locator('[data-delta="down"]').first()).toBeVisible();
+  // 跌是红的：颜色走 --danger，不是写死的
+  const color = await card.locator('[data-delta="down"]').first().evaluate((el) => el.getAttribute("style") ?? "");
+  expect(color).toContain("var(--danger)");
+  // 同一季再停一个日子不再去拿
+  await page.mouse.move(5, 5);
+  await page.locator("[data-band-grid] > [data-day]:not([data-today])").filter({ visible: true }).nth(3).hover();
+  await expect(page.locator("[data-day-card]")).toBeVisible();
+  expect(asked).toBe(1);
 });
 
 // 资源清单的「搜物主姓名」：排期总览是当场筛的，React 的 onChange 每敲一个字都提交一次。
