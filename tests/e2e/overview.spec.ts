@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { E2E_BASE } from "./base";
 
 // 排期总览的浏览器测试。
 //
@@ -21,7 +22,7 @@ const overview = (qs = "") => `/admin/overview${qs}`;
  */
 async function gotoOverview(page: Page, qs = "", admin: string | null = "admin-admin1") {
   if (admin) {
-    await page.context().addCookies([{ name: "admin_id", value: admin, url: "http://127.0.0.1:3100" }]);
+    await page.context().addCookies([{ name: "admin_id", value: admin, url: E2E_BASE }]);
   }
   await page.goto(overview(qs));
   await page.locator("[data-order-id]").first().waitFor();
@@ -1339,7 +1340,7 @@ test.describe("实时更新", () => {
 
 test("资源清单：收起筛选后清单跟着长高，底下不留空", async ({ page }) => {
   // 先让筛选是展开的（默认收起）
-  await page.context().addCookies([{ name: "resource_filters_collapsed", value: "0", url: "http://127.0.0.1:3100" }]);
+  await page.context().addCookies([{ name: "resource_filters_collapsed", value: "0", url: E2E_BASE }]);
   await gotoOverview(page);
   const list = page.locator(".panel-scroll");
   // 清单的 maxHeight 应该正好撑到视口底下 10px 处
@@ -1399,7 +1400,7 @@ test("停在日期格上浮出这一天的小结，挪开就收起", async ({ pa
 // 资源清单的「搜物主姓名」：排期总览是当场筛的，React 的 onChange 每敲一个字都提交一次。
 // 框原来拿 q 当 key，敲下第一个字 q 就变、React 换了个新框，焦点没了，后面的字打不进去（2026-11-30）
 test("资源清单搜物主姓名：一个字一个字敲，焦点不丢、字都留着", async ({ page }) => {
-  await page.context().addCookies([{ name: "resource_filters_collapsed", value: "0", url: "http://127.0.0.1:3100" }]);
+  await page.context().addCookies([{ name: "resource_filters_collapsed", value: "0", url: E2E_BASE }]);
   await gotoOverview(page);
   const box = page.locator('input[name="q"]');
   await box.click();

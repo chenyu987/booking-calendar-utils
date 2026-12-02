@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { E2E_BASE } from "./base";
 
 // Resource 管理（/admin/resources）。
 //
@@ -6,7 +7,7 @@ import { test, expect, type Page } from "@playwright/test";
 // 每个链接还被预取，打开页面就是两百多个请求。这几条盯住：点「编辑」不发导航请求、不留可预取的链接，
 // 「取消」当场回去，「保存」存完自己退出编辑态，排期浮层点开才去拿明细。
 
-const URL_ = "http://127.0.0.1:3100/admin/resources";
+const URL_ = `${E2E_BASE}/admin/resources`;
 
 // 这张表十一列、宽度大多写死，1280 宽的时候 Provider / 物主姓名 / 排期这几列（flex 的）被挤成 0 宽，
 // 元素在但看不见、点不着。后台是在大屏上用的，按真实的屏宽跑（playwright.config 里的
@@ -14,7 +15,7 @@ const URL_ = "http://127.0.0.1:3100/admin/resources";
 test.use({ viewport: { width: 1800, height: 900 } });
 
 async function gotoResources(page: Page, qs = "") {
-  await page.context().addCookies([{ name: "admin_id", value: "admin-admin1", url: "http://127.0.0.1:3100" }]);
+  await page.context().addCookies([{ name: "admin_id", value: "admin-admin1", url: E2E_BASE }]);
   await page.goto(URL_ + qs);
   await page.getByRole("button", { name: "编辑" }).first().waitFor();
 }
@@ -27,6 +28,9 @@ function countNavRequests(page: Page) {
   const seen: string[] = [];
   page.on("request", (r) => {
     const u = new URL(r.url());
+    // 预取不算：左边导航栏「Resource」那个链接会在页面空闲时把本页预取一遍，什么时候发看机器快慢 ——
+    // 本地正好落在计数开始之后，这条就红（CI 上靠 retries 碰巧绿）。它不是点「编辑」引起的导航
+    if (r.headers()["next-router-prefetch"]) return;
     if (u.pathname === "/admin/resources") seen.push(r.url());
   });
   return seen;

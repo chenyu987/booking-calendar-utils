@@ -262,6 +262,8 @@ create table chat_requests (
   -- 挂到哪个群（0030）。group_name 是抓的那一刻群叫什么
   -- 群删了需求留着（0031）：group_id 置空，group_name 还在
   group_id uuid references chat_groups (id) on delete set null,
+  -- 哪一类（0036）：request = 求物品；group_qr = 有人在群里发了加群二维码（图不上传，人工回聊天找）
+  kind text not null default 'request' check (kind in ('request', 'group_qr')),
   sender text not null,
   item_type text not null default 'unknown' check (item_type in ('alpha', 'beta', 'unknown')),
   location text,

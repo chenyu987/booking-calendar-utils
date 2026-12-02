@@ -16,6 +16,15 @@ export function parseRequestStatus(raw: unknown): RequestStatus | null {
   return REQUEST_STATUSES.includes(raw as RequestStatus) ? (raw as RequestStatus) : null;
 }
 
+/**
+ * 哪一类（迁移 0036）。request = 求物品；group_qr = 群里有人发了加群二维码 ——
+ * 图不上传，后台标出来，人工回聊天里找那张码。认不出来的（老数据没这列）当求物品
+ */
+export const REQUEST_KINDS = ["request", "group_qr"] as const;
+export type RequestKind = (typeof REQUEST_KINDS)[number];
+export const REQUEST_KIND_LABEL: Record<RequestKind, string> = { request: "求物品", group_qr: "加群" };
+export const requestKind = (raw: unknown): RequestKind => (raw === "group_qr" ? "group_qr" : "request");
+
 /** 管理员备注的上限。写多了是贴错了东西，不是真要记这么多 */
 export const REQUEST_NOTE_MAX = 500;
 
@@ -94,6 +103,8 @@ const loose = (v?: string | null) => (v ?? "").replace(/\s+/g, "").toLowerCase()
 
 export type RequestFilters = {
   status: RequestStatus | "all";
+  /** 只看求物品 / 只看加群；空 = 都看 */
+  kind: "" | RequestKind;
   /** chat_groups.id；"none" = 没挂到群上的（0030 之前进来的） */
   group: string;
   /** 发言人名字里含这几个字，不分大小写、不管空格 */
@@ -125,6 +136,7 @@ export function parseRequestFilters(sp: Record<string, string | undefined>): Req
   const item = str(sp.item);
   return {
     status: str(sp.status) === "all" ? "all" : parseRequestStatus(str(sp.status)) ?? "new",
+    kind: REQUEST_KINDS.find((k) => k === str(sp.kind)) ?? "",
     group: group === "none" || UUID.test(group) ? group : "",
     sender: str(sp.sender).slice(0, 60),
     item: item === "beta" || item === "alpha" ? item : "",
@@ -143,7 +155,7 @@ export function requestFiltersQuery(f: RequestFilters, overrides: Partial<Reques
   const all = { ...f, ...overrides };
   const params = new URLSearchParams();
   if (all.status !== "new") params.set("status", all.status);
-  for (const k of ["group", "sender", "item", "location", "day", "party", "from", "to"] as const) if (all[k]) params.set(k, all[k]);
+  for (const k of ["kind", "group", "sender", "item", "location", "day", "party", "from", "to"] as const) if (all[k]) params.set(k, all[k]);
   // 默认「按抓到时间，新的在上」不写
   if (all.sort !== "captured") params.set("sort", all.sort);
   if (all.dir !== "desc") params.set("dir", all.dir);
@@ -153,6 +165,7 @@ export function requestFiltersQuery(f: RequestFilters, overrides: Partial<Reques
 
 export type FilterableRequest = {
   status: string;
+  kind?: string | null;
   group_id: string | null;
   sender: string;
   item_type: string | null;
@@ -166,6 +179,7 @@ export type FilterableRequest = {
 
 /** 状态以外的筛选。状态单独比，是因为顶上那排标签要数「其他条件不变、换个状态有几条」 */
 export function keepRequest(r: FilterableRequest, f: RequestFilters): boolean {
+  if (f.kind && requestKind(r.kind) !== f.kind) return false;
   if (f.group === "none" ? r.group_id : f.group && r.group_id !== f.group) return false;
   if (f.sender && !loose(r.sender).includes(loose(f.sender))) return false;
   if (f.item && requestItem(r.item_type, r.location).item !== f.item) return false;

@@ -118,8 +118,8 @@ describe("筛选", () => {
   const f = (sp: Record<string, string>) => parseRequestFilters(sp);
 
   it("认不出来的参数当没筛，默认状态是「新的」", () => {
-    expect(f({ status: "x", group: "abc", item: "season", day: "2/24", party: "kids" })).toEqual({
-      status: "new", group: "", sender: "", item: "", location: "", day: "", party: "", from: "", to: "",
+    expect(f({ status: "x", kind: "qr", group: "abc", item: "season", day: "2/24", party: "kids" })).toEqual({
+      status: "new", kind: "", group: "", sender: "", item: "", location: "", day: "", party: "", from: "", to: "",
       sort: "captured", dir: "desc",
     });
   });
@@ -127,6 +127,20 @@ describe("筛选", () => {
   it("拼回 URL：默认值和空的不写", () => {
     expect(requestFiltersQuery(f({}))).toBe("");
     expect(requestFiltersQuery(f({ status: "all", sender: "Nik" }))).toBe("?status=all&sender=Nik");
+  });
+
+  it("类型（0036）：只看加群 / 只看求物品；老数据没有 kind 的算求物品", () => {
+    const qr = row({ kind: "group_qr" });
+    expect(keepRequest(qr, f({ kind: "group_qr" }))).toBe(true);
+    expect(keepRequest(qr, f({ kind: "request" }))).toBe(false);
+    expect(keepRequest(row(), f({ kind: "group_qr" }))).toBe(false);
+    expect(keepRequest(row({ kind: undefined }), f({ kind: "request" }))).toBe(true);
+    expect(keepRequest(qr, f({}))).toBe(true);
+    expect(requestFiltersQuery(f({ kind: "group_qr", sender: "Nik" }))).toBe("?kind=group_qr&sender=Nik");
+  });
+
+  it("加群的估不出总价（没类型、没日期、没人数），不拿 1 天 1 人去猜", () => {
+    expect(estimateTotal({ item_type: "unknown", location: null, dates: [], male: 0, female: 0 }, { beta: 60, alpha: 60 })).toBeNull();
   });
 
   it("群：按 id；none = 没挂到群上的", () => {

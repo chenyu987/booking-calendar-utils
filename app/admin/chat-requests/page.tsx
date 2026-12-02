@@ -6,8 +6,11 @@ import { DATE_INPUT_MAX } from "@/lib/dates";
 import {
   GROUP_NAME_MAX,
   GROUP_NOTE_MAX,
+  REQUEST_KINDS,
+  REQUEST_KIND_LABEL,
   REQUEST_STATUSES,
   REQUEST_STATUS_LABEL,
+  requestKind,
   formatRequestDates,
   formatRequestParty,
   keepRequest,
@@ -66,7 +69,7 @@ export default async function ChatRequestsPage(props: {
     supabase
       .from("chat_requests")
       .select(
-        "id, group_id, group_name, sender, item_type, location, dates, male, female, quote, sent_at, sent_time, captured_at, created_at, status, admin_note"
+        "id, kind, screenshot, group_id, group_name, sender, item_type, location, dates, male, female, quote, sent_at, sent_time, captured_at, created_at, status, admin_note"
       )
       .order("created_at", { ascending: false })
       .limit(FETCH_LIMIT),
@@ -126,6 +129,7 @@ export default async function ChatRequestsPage(props: {
   const tabs: (RequestStatus | "all")[] = [...REQUEST_STATUSES, "all"];
   const activeCount = (groups ?? []).filter((g: any) => g.active).length;
   const filtered = !!(
+    filters.kind ||
     filters.group || filters.sender || filters.item || filters.location || filters.day || filters.party || filters.from || filters.to
   );
 
@@ -134,6 +138,7 @@ export default async function ChatRequestsPage(props: {
       <h1 style={pageTitleStyle}>Request 需求</h1>
       <p style={helpTextStyle}>
         Collector 从群聊截图里认出来的求物品消息。模型认的，人名、日期可能有错，加人前看一眼原文。
+        标「加群」的是群里有人发了加群二维码：码不上传，按群和时间回聊天里找。
       </p>
 
       <div style={{ display: "flex", gap: 6, margin: "12px 0", flexWrap: "wrap" }}>
@@ -153,6 +158,14 @@ export default async function ChatRequestsPage(props: {
         style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", margin: "8px 0" }}
       >
         {filters.status !== "new" && <input type="hidden" name="status" value={filters.status} />}
+        <select name="kind" defaultValue={filters.kind} style={selectStyle}>
+          <option value="">求物品和加群都看</option>
+          {REQUEST_KINDS.map((k) => (
+            <option key={k} value={k}>
+              只看{REQUEST_KIND_LABEL[k]}
+            </option>
+          ))}
+        </select>
         <select name="group" defaultValue={filters.group} style={selectStyle}>
           <option value="">所有群</option>
           {(groups ?? []).map((g: any) => (
@@ -183,7 +196,7 @@ export default async function ChatRequestsPage(props: {
         <span style={helpTextStyle}>到</span>
         <input type="date" max={DATE_INPUT_MAX}name="to" defaultValue={filters.to} style={inputStyle} />
         {filtered && (
-          <Link href={`/admin/chat-requests${requestFiltersQuery(filters, { group: "", sender: "", item: "", location: "", day: "", party: "", from: "", to: "" })}`} style={helpTextStyle}>
+          <Link href={`/admin/chat-requests${requestFiltersQuery(filters, { kind: "", group: "", sender: "", item: "", location: "", day: "", party: "", from: "", to: "" })}`} style={helpTextStyle}>
             清空筛选
           </Link>
         )}
@@ -321,7 +334,10 @@ export default async function ChatRequestsPage(props: {
           <tbody>
             {shown.map((l: any) => {
               const who = matchRequestPerson(l.sender, people);
+              const isQr = requestKind(l.kind) === "group_qr";
               const item = requestItem(l.item_type, l.location);
+              // 加群的没有类型 / 地点 / 日期 / 人数，写「没说」会让人以为是没抽出来，统一一道横线
+              const none = <span style={helpTextStyle}>—</span>;
               const nowName = l.group_id ? groupName.get(l.group_id) : null;
               return (
                 <tr key={l.id}>
@@ -347,6 +363,15 @@ export default async function ChatRequestsPage(props: {
                     <div style={{ fontWeight: 500 }}>{l.sender}</div>
                     {who && <div style={helpTextStyle}>老客户：{displayName(who)}</div>}
                   </td>
+                  {isQr ? (
+                    <>
+                      <td style={tdStyle}>{none}</td>
+                      <td style={tdStyle}>{none}</td>
+                      <td style={tdStyle}>{none}</td>
+                      <td style={tdStyle}>{none}</td>
+                    </>
+                  ) : (
+                  <>
                   <td style={{ ...tdStyle, whiteSpace: "nowrap" }}>
                     {item.item ? item.item.toUpperCase() : <span style={helpTextStyle}>没说</span>}
                     {item.inferred && <div style={helpTextStyle}>按地点推的</div>}
@@ -359,6 +384,8 @@ export default async function ChatRequestsPage(props: {
                   <td style={tdStyle}>{l.location || <span style={helpTextStyle}>没说</span>}</td>
                   <td style={tdStyle}>{formatRequestDates(l.dates) || <span style={helpTextStyle}>没说</span>}</td>
                   <td style={{ ...tdStyle, whiteSpace: "nowrap" }}>{formatRequestParty(l.male, l.female)}</td>
+                  </>
+                  )}
                   <td style={{ ...tdStyle, whiteSpace: "nowrap" }}>
                     {(() => {
                       const e = estimates.get(l.id);
@@ -374,7 +401,27 @@ export default async function ChatRequestsPage(props: {
                       );
                     })()}
                   </td>
-                  <td style={{ ...tdStyle, maxWidth: 360 }}>{l.quote}</td>
+                  <td style={{ ...tdStyle, maxWidth: 360 }}>
+                    {isQr && (
+                      <span
+                        style={{
+                          display: "inline-block",
+                          marginRight: 6,
+                          padding: "0 6px",
+                          borderRadius: 4,
+                          fontSize: 12,
+                          lineHeight: "18px",
+                          background: "var(--st-payment-bg)",
+                          border: "1px solid var(--st-payment-border)",
+                          color: "var(--st-payment-text)",
+                        }}
+                      >
+                        加群二维码
+                      </span>
+                    )}
+                    {l.quote}
+                    {isQr && l.screenshot && <div style={helpTextStyle}>截图（在采集 Mac 上）：{l.screenshot}</div>}
+                  </td>
                   <td style={tdStyle}>
                     <form action={updateRequest} style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
                       <input type="hidden" name="id" value={l.id} />

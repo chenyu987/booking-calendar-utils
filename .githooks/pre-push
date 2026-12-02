@@ -1,0 +1,60 @@
+#!/bin/sh
+# 推送前在本机把 CI 那一套跑一遍，红了就不推（2026-12-02）。
+#
+# 为什么：GitHub Actions 私有仓库每月只有 2000 分钟。原来 PR 上每推一次就跑一轮 CI（~6 分钟），
+# 改一下推一下、红了再推，一个 PR 能烧掉七十分钟，上个月提前用完了。现在 PR 上不跑 CI 了
+# （ci.yml 只在合进 main 时跑一次），试错全在本机，不花额度。
+#
+# 跑什么：跟 ci.yml 的 build + e2e 两个 job 一样（tsc、脚本语法、单元测试、公开镜像检查、浏览器测试），
+# 只少一个普通的 next build —— 浏览器测试自己会构建一遍（E2E=1），编不过一样拦得住。一般一分半左右。
+#
+# 只改了 .md 的推送跳过（跟 CI 的 paths-ignore 一样）。删分支的推送跳过。
+# 实在要跳过：git push --no-verify（比如只是推上去存个档、马上还要改）
+#
+# 由 package.json 的 prepare 装上（npm install 时跑 git config core.hooksPath .githooks）。
+
+set -e
+ROOT=$(git rev-parse --show-toplevel)
+cd "$ROOT"
+
+ZERO=0000000000000000000000000000000000000000
+changed=""
+while read local_ref local_sha remote_ref remote_sha; do
+  [ "$local_sha" = "$ZERO" ] && continue            # 删远端分支
+  if [ "$remote_sha" = "$ZERO" ]; then
+    base=$(git merge-base "$local_sha" origin/main 2>/dev/null || echo "")
+  else
+    base=$remote_sha
+  fi
+  if [ -z "$base" ]; then
+    changed="$changed
+(unknown)"
+  else
+    changed="$changed
+$(git diff --name-only "$base" "$local_sha")"
+  fi
+done
+
+code_changed=$(printf '%s\n' "$changed" | grep -v '^$' | grep -v '\.md$' || true)
+if [ -z "$code_changed" ]; then
+  echo "pre-push：只改了 .md（或没改东西），不跑测试"
+  exit 0
+fi
+
+echo "pre-push：推之前在本机跑一遍 CI 那套（不花 GitHub 额度）。跳过用 git push --no-verify"
+start=$(date +%s)
+
+echo "· tsc"
+npx tsc --noEmit
+echo "· 脚本语法"
+for f in scripts/*.mjs; do node --check "$f"; done
+echo "· 单元 / 集成测试"
+npm test --silent
+echo "· 公开镜像检查"
+node scripts/export-public.mjs --check
+echo "· 浏览器测试"
+# 挑一个空端口，自己现构建一份（E2E_FRESH）：两个 worktree 同时推不会撞端口，也不会测到别人的服务器
+PORT=$(node -e 'const s=require("net").createServer();s.listen(0,"127.0.0.1",()=>{console.log(s.address().port);s.close()})')
+E2E_PORT=$PORT E2E_FRESH=1 npx playwright test --reporter=dot
+
+echo "pre-push：全过（$(( $(date +%s) - start )) 秒），推送"

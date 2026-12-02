@@ -1,11 +1,12 @@
 import { test, expect, type Page } from "@playwright/test";
+import { E2E_BASE } from "./base";
 import { orderDay } from "./seed";
 
 // 后台在手机上（2026-11-11）。原来三栏横排：左边导航 + 右边「对外页面」把 400px 的屏吃光，
 // 中间内容被挤成一个字一列，手指也拖不动那两根条。现在窄屏下导航是 ☰ 抽屉（右边那道 2026-12-01 整个去掉了）。
 // 样式在 lib/adminMobile.ts。
 
-const BASE = "http://127.0.0.1:3100";
+const BASE = E2E_BASE;
 
 async function goto(page: Page, path: string) {
   await page.context().addCookies([{ name: "admin_id", value: "admin-admin1", url: BASE }]);

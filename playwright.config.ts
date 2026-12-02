@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
+import { E2E_BASE, E2E_PORT } from "./tests/e2e/base";
 
 // 浏览器测试。**跑在 GitHub 的机器上**（CI 里临时开一台，跑完销毁），
 // 不碰任何人的日常浏览器。
@@ -20,7 +21,7 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? "github" : "list",
   use: {
-    baseURL: "http://127.0.0.1:3100",
+    baseURL: E2E_BASE,
     // 失败时留下截图和 trace，CI 上出问题不用靠猜
     screenshot: "only-on-failure",
     trace: "retain-on-failure",
@@ -31,9 +32,11 @@ export default defineConfig({
   webServer: {
     // 用 next start 跑构建产物，不用 dev：dev 每个页面首次访问都要现编译，
     // 第一条测试会等好几秒，还容易在 CI 上超时
-    command: "npm run build:e2e && npx next start -p 3100",
-    url: "http://127.0.0.1:3100/admin/overview",
-    reuseExistingServer: !process.env.CI,
+    command: `npm run build:e2e && npx next start -p ${E2E_PORT}`,
+    url: `${E2E_BASE}/admin/overview`,
+    // 推送前的钩子设 E2E_FRESH：必须自己现构建一份。复用的话，端口上要是别的 worktree 留下的服务器，
+    // 测的就是别人的分支，绿了也不算数
+    reuseExistingServer: !process.env.CI && !process.env.E2E_FRESH,
     timeout: 180_000,
     env: {
       E2E: "1",
