@@ -9,5 +9,7 @@ node_modules
 playwright-report
 test-results
 tests
+# 浏览器测试的配置，线上用不着；它 import tests/e2e/base.ts，tests 不进镜像的话 next build 的类型检查就找不到（2026-12-02 上线失败过一次）
+playwright.config.ts
 TASKS.md
 .claude
