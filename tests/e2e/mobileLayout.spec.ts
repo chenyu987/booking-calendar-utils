@@ -184,9 +184,15 @@ test.describe("手机窄屏", () => {
     await page.locator("[data-m-new-btn]").click();
     const form = page.locator("[data-m-new]");
     await form.locator('input[name="customer_name"]').fill("手机新客");
-    await form.locator('input[name="location"]').fill("locbl");
-    await form.locator('input[name="start"]').fill(d);
-    await form.locator('input[name="end"]').fill(d);
+    // 地点名：打几个字，框下面出候选，点一个就填进去、候选收起
+    await form.locator('input[name="location"]').fill("peri");
+    await form.locator('[data-m-location-hit="locbl"]').click();
+    await expect(form.locator('input[name="location"]')).toHaveValue("locbl");
+    await expect(form.locator("[data-m-location-hits]")).toHaveCount(0);
+    // 日期：点框弹月历，点哪天就是哪天、月历当场收起（不用再点「完成」）
+    await pickDate(page, form.getByLabel("开始"), d);
+    await expect(page.locator("[data-m-datalphaker]")).toHaveCount(0);
+    await pickDate(page, form.getByLabel("结束"), d);
     await form.locator('input[name="male"]').fill("1");
     await form.locator('input[name="amount"]').fill("90");
     await form.getByRole("button", { name: "创建" }).click();
@@ -217,7 +223,7 @@ test.describe("手机窄屏", () => {
     // 改日期（1 天 → 2 天）、改人数（1 男 → 2 男）：没手改总价，总价跟着算 $99 × 2 天 × 2 人 = $396
     await card.click();
     const sheet2 = page.locator("[data-m-sheet]");
-    await sheet2.getByLabel("结束").fill(orderDay(17));
+    await pickDate(page, sheet2.getByLabel("结束"), orderDay(17));
     await sheet2.getByLabel("男", { exact: true }).fill("2");
     await sheet2.getByRole("button", { name: "保存" }).click();
     await expect(sheet2.getByRole("button", { name: /保存|已保存/ })).toBeDisabled();
@@ -260,8 +266,8 @@ test.describe("手机窄屏", () => {
     const form = page.locator("[data-m-new]");
     await form.locator('input[name="customer_name"]').fill("手机零人");
     await form.locator('input[name="location"]').fill("locbl");
-    await form.locator('input[name="start"]').fill(d);
-    await form.locator('input[name="end"]').fill(d);
+    await pickDate(page, form.getByLabel("开始"), d);
+    await pickDate(page, form.getByLabel("结束"), d);
     await form.getByRole("button", { name: "创建" }).click();
 
     const sheet = page.locator("[data-m-sheet]");
@@ -345,3 +351,15 @@ test("电脑上窗口比 768 宽：排期总览还是日历", async ({ page }) =
   await page.locator(".cal-scroll").waitFor();
   await expect(page.locator("[data-mobile-overview]")).toHaveCount(0);
 });
+
+// 手机上的月历（MobileDateInput）：点框 → 翻到那个月 → 点那天
+async function pickDate(page: import("@playwright/test").Page, field: import("@playwright/test").Locator, iso: string) {
+  await field.click();
+  const picker = page.locator("[data-m-datalphaker]");
+  for (let i = 0; i < 24 && (await picker.locator(`[data-m-day="${iso}"]`).count()) === 0; i++) {
+    const shown = await picker.getByRole("dialog").getAttribute("data-ym");
+    await picker.getByRole("button", { name: shown && shown < iso.slice(0, 7) ? "下个月" : "上个月" }).click();
+  }
+  await picker.locator(`[data-m-day="${iso}"]`).click();
+  await expect(picker).toHaveCount(0);
+}

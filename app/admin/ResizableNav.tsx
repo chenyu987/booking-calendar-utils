@@ -75,7 +75,7 @@ export default function ResizableNav({
 
   return (
     <>
-      {/* 手机顶栏：桌面上 display:none，窄屏才露出来（.admin-topbar） */}
+      {/* 手机上的 ☰：桌面上 display:none，窄屏才露出来，浮在页面标题左边（.admin-topbar，lib/adminMobile.ts） */}
       <div className="admin-topbar" style={{ display: "none" }}>
         <button
           type="button"
@@ -85,15 +85,16 @@ export default function ResizableNav({
           style={{
             border: "1px solid var(--border)",
             borderRadius: 6,
-            padding: "4px 10px",
-            fontSize: 18,
+            padding: "4px 8px",
+            fontSize: 16,
+            background: "var(--bg)",
+            color: "var(--text)",
             lineHeight: 1,
             cursor: "pointer",
           }}
         >
           ☰
         </button>
-        <span style={{ fontWeight: 500, fontSize: 14 }}>Admin 后台</span>
       </div>
       <div
         className="admin-nav-backdrop"

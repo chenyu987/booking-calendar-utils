@@ -391,3 +391,34 @@ export function matchesLocationFilter(
   if (filter.region) return normalizeLocation(location)?.region === filter.region;
   return true;
 }
+
+/**
+ * 手机上地点名输入框的候选：**打了字才给**（跟 PersonInput 一个道理，空着就全倒出来是干扰）。
+ * 原生 <datalist> 在手机浏览器 / 聊天里基本不弹，所以候选自己画，筛选放这儿好单测。
+ *
+ * 排序：库里写法（locaj）开头对上的在前，别名（akaad）开头对上的其次，全称里某个词开头对上的最后。
+ * 「全称 / 区域 / 类型里含这几个字」要打满 3 个字才算 —— 只打一个 n 就把名字里带 n 的全倒出来，那是干扰。
+ */
+export function searchLocations(q: string, limit = 8): typeof LOCATION_OPTIONS {
+  const k = key(q);
+  if (!k) return [];
+  const aliasHit = new Set<string>();
+  for (const [alias, canonical] of Object.entries(ALIASES)) {
+    if (alias.startsWith(k)) aliasHit.add(canonical);
+  }
+  const ranked: { o: (typeof LOCATION_OPTIONS)[number]; rank: number }[] = [];
+  for (const o of LOCATION_OPTIONS) {
+    const rank = o.value.startsWith(k)
+      ? 0
+      : aliasHit.has(o.value)
+        ? 1
+        : o.label.replace(/（[^）]*）|\([^)]*\)/g, "").split(/[\s/·]+/).some((w) => key(w).startsWith(k)) || (k.length >= 3 && key(o.hint).includes(k))
+          ? 2
+          : -1;
+    if (rank >= 0) ranked.push({ o, rank });
+  }
+  return ranked
+    .sort((a, b) => a.rank - b.rank)
+    .slice(0, limit)
+    .map((r) => r.o);
+}

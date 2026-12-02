@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest";
 import {
   dateRangeToArray,
+  monthGrid,
+  shiftMonth,
   contiguousRuns,
   formatDayRanges,
   isWeekend,
@@ -188,5 +190,22 @@ describe("shiftDays", () => {
   });
   it("0 天原样", () => {
     expect(shiftDays(["2026-12-03"], 0)).toEqual(["2026-12-03"]);
+  });
+});
+
+describe("monthGrid / shiftMonth（手机上的月历）", () => {
+  it("2026-12：12/1 是周二，前面空两格，31 天，五行", () => {
+    const g = monthGrid("2026-12");
+    expect(g[0]).toEqual([null, null, "2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05"]);
+    expect(g.flat().filter(Boolean)).toHaveLength(31);
+    expect(g).toHaveLength(5);
+    expect(g.every((w) => w.length === 7)).toBe(true);
+  });
+  it("闰年二月 29 天", () => {
+    expect(monthGrid("2028-02").flat().filter(Boolean)).toHaveLength(29);
+  });
+  it("跨年挪月", () => {
+    expect(shiftMonth("2026-12", 1)).toBe("2027-01");
+    expect(shiftMonth("2026-01", -1)).toBe("2025-12");
   });
 });

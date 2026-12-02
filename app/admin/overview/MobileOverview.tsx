@@ -376,6 +376,7 @@ export default function MobileOverview({
       {creating && (
         <MobileNewOrderSheet
           initialDay={day}
+          today={today}
           admins={admins}
           adminId={newOrder.adminId}
           itemMode={itemMode}

@@ -6,12 +6,13 @@ import type { OverviewModel } from "@/lib/overviewModel";
 import { displayName } from "@/lib/person";
 import { formatParty } from "@/lib/party";
 import { computeNeed, formatNeed } from "@/lib/assignment";
-import { contiguousRuns, DATE_INPUT_MAX, dateRangeToArray, formatDayRanges } from "@/lib/dates";
+import { contiguousRuns, dateRangeToArray, formatDayRanges } from "@/lib/dates";
 import { autoTotal, defaultDayPrice, rescaleAmount, type DayPrices } from "@/lib/pricing";
 import type { ItemMode } from "@/lib/itemMode";
 import { parseCount } from "@/lib/party";
 import { statusColor, statusOptions } from "@/lib/orderStatus";
 import { isUnknownLocation, locationHintFor } from "@/lib/locations";
+import MobileDateInput from "./MobileDateInput";
 import { nameCandidates } from "@/lib/assignPanel";
 import { refetchOrRefresh } from "./liveData";
 import { holderPhotoUrl } from "@/lib/holderPhoto";
@@ -98,6 +99,7 @@ export default function MobileOrderSheet({
           primaryAdminId={primaryAdminId}
           itemMode={itemMode}
           dayPrices={dayPrices}
+          today={today}
           onSaved={() => refetchOrRefresh({ orders: [orderId], notes: [orderId] }, () => router.refresh())}
         />
         <AssignSection o={o} cards={cards} editor={editor} model={model} today={today} />
@@ -165,6 +167,7 @@ function EditForm({
   primaryAdminId,
   itemMode,
   dayPrices,
+  today,
   onSaved,
 }: {
   o: any;
@@ -174,6 +177,7 @@ function EditForm({
   /** 原来没总价时按默认单价算：地点认得出按地点，认不出看 Alpha / Beta 开关（lib/pricing.ts 的 defaultDayPrice） */
   itemMode: ItemMode;
   dayPrices: DayPrices;
+  today: string;
   onSaved: () => Promise<boolean>;
 }) {
   // 这单算谁的：没写的算主要管理员的（lib/orderFrame.ts，跟色块边框、筛选同一个口径）
@@ -318,31 +322,33 @@ function EditForm({
         <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
           {runs.map((r, i) => (
             <div key={i} style={{ display: "flex", alignItems: "center", gap: 6 }}>
-              <input
-                type="date"
-                aria-label="开始"
-                max={DATE_INPUT_MAX}
-                value={r.start}
-                onChange={(e) => {
-                  const v = e.target.value;
-                  // 开始挪到结束后面了：结束跟着挪，保持天数
-                  setRuns((rs) => rs.map((x, j) => (j === i ? { start: v, end: x.end < v ? v : x.end } : x)));
-                }}
-                style={{ ...fieldInput, flex: 1, minWidth: 0 }}
-              />
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <MobileDateInput
+                  label="开始"
+                  value={r.start}
+                  rangeStart={r.start}
+                  rangeEnd={r.end}
+                  today={today}
+                  onChange={(v) => {
+                    // 开始挪到结束后面了：结束跟着挪
+                    setRuns((rs) => rs.map((x, j) => (j === i ? { start: v, end: x.end < v ? v : x.end } : x)));
+                  }}
+                  style={{ ...fieldInput, width: "100%" }}
+                />
+              </div>
               <span style={{ color: "var(--text-muted)" }}>–</span>
-              <input
-                type="date"
-                aria-label="结束"
-                min={r.start}
-                max={DATE_INPUT_MAX}
-                value={r.end}
-                onChange={(e) => {
-                  const v = e.target.value;
-                  setRuns((rs) => rs.map((x, j) => (j === i ? { ...x, end: v } : x)));
-                }}
-                style={{ ...fieldInput, flex: 1, minWidth: 0 }}
-              />
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <MobileDateInput
+                  label="结束"
+                  value={r.end}
+                  min={r.start}
+                  rangeStart={r.start}
+                  rangeEnd={r.end}
+                  today={today}
+                  onChange={(v) => setRuns((rs) => rs.map((x, j) => (j === i ? { ...x, end: v } : x)))}
+                  style={{ ...fieldInput, width: "100%" }}
+                />
+              </div>
             </div>
           ))}
         </div>

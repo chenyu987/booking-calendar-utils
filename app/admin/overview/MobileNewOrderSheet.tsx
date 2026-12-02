@@ -3,14 +3,15 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { autoTotal, defaultDayPrice, type DayPrices } from "@/lib/pricing";
-import { DATE_INPUT_MAX, dateRangeToArray } from "@/lib/dates";
+import { dateRangeToArray } from "@/lib/dates";
 import { parseCount } from "@/lib/party";
-import { LOCATION_OPTIONS } from "@/lib/locations";
 import { itemModeLocationBlock, type ItemMode } from "@/lib/itemMode";
 import { refetchOrRefresh } from "./liveData";
 import { primaryBtn } from "./MobileOrderSheet";
 import type { Admin } from "@/lib/admins";
 import { isImeEnter } from "@/lib/ime";
+import MobileLocationInput from "./MobileLocationInput";
+import MobileDateInput from "./MobileDateInput";
 
 // 排期总览手机版：右下角「＋」弹出来的建单面板。
 //
@@ -21,6 +22,7 @@ import { isImeEnter } from "@/lib/ime";
 
 export default function MobileNewOrderSheet({
   initialDay,
+  today,
   admins,
   adminId,
   itemMode,
@@ -29,6 +31,7 @@ export default function MobileNewOrderSheet({
   onCreated,
 }: {
   initialDay: string;
+  today: string;
   /** 「记到谁名下」下拉的选项 */
   admins: Admin[];
   /** 当前身份：「记到谁名下」默认选它，建单时可以改（跟桌面弹窗一样） */
@@ -162,40 +165,27 @@ export default function MobileNewOrderSheet({
           <input name="customer_name" value={name} onChange={(e) => setName(e.target.value)} style={input} autoComplete="off" />
         </Field>
         <Field label="地点">
-          <input
-            name="location"
-            value={location}
-            onChange={(e) => setLocation(e.target.value)}
-            list="m-location-options"
-            style={input}
-            autoComplete="off"
-            autoCapitalize="none"
-          />
-          <datalist id="m-location-options">
-            {LOCATION_OPTIONS.map((m) => (
-              <option key={m.value} value={m.value}>
-                {m.hint}
-              </option>
-            ))}
-          </datalist>
+          <MobileLocationInput value={location} onChange={setLocation} style={input} />
         </Field>
         <div style={{ display: "flex", gap: 10 }}>
           <Field label="开始" flex>
-            <input
-              type="date"
+            <MobileDateInput
+              label="开始"
               name="start"
-              max={DATE_INPUT_MAX}
               value={start}
-              onChange={(e) => {
-                setStart(e.target.value);
+              rangeStart={start}
+              rangeEnd={end}
+              today={today}
+              onChange={(v) => {
+                setStart(v);
                 // 结束跟着挪，别留个比开始还早的结束日
-                if (end < e.target.value) setEnd(e.target.value);
+                if (end < v) setEnd(v);
               }}
               style={input}
             />
           </Field>
           <Field label="结束" flex>
-            <input type="date" name="end" value={end} min={start} max={DATE_INPUT_MAX} onChange={(e) => setEnd(e.target.value)} style={input} />
+            <MobileDateInput label="结束" name="end" value={end} min={start} rangeStart={start} rangeEnd={end} today={today} onChange={setEnd} style={input} />
           </Field>
         </div>
         <div style={{ display: "flex", gap: 10 }}>
@@ -251,7 +241,8 @@ export default function MobileNewOrderSheet({
         </Field>
 
         {error && <div style={{ color: "var(--danger)", fontSize: 14 }}>{error}</div>}
-        {blockedBy && <div style={{ fontSize: 13, color: "var(--warn)" }}>{blockedBy}</div>}
+        {/* 「没填」这种一眼看得出的不提示（按钮灰着就够了，2026-12-02 用户说不要）；只提示看不出原因的 */}
+        {blockedBy && !blockedBy.endsWith("没填") && <div style={{ fontSize: 13, color: "var(--warn)" }}>{blockedBy}</div>}
         <button type="submit" disabled={!!blockedBy || submitting} style={{ ...primaryBtn, opacity: blockedBy || submitting ? 0.4 : 1 }}>
           {submitting ? "建单中…" : "创建"}
         </button>

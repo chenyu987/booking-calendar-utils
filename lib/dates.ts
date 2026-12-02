@@ -148,3 +148,25 @@ export function shiftDays(days: string[], delta: number): string[] {
     })
     .sort();
 }
+
+/** 「2026-12」这种月份往前 / 往后挪 n 个月 */
+export function shiftMonth(ym: string, n: number): string {
+  const [y, m] = ym.split("-").map(Number);
+  const d = new Date(Date.UTC(y, m - 1 + n, 1));
+  return d.toISOString().slice(0, 7);
+}
+
+/**
+ * 月历的格子：一行一周（周日开头），不是这个月的格子是 null。手机上选日期的那张月历用。
+ */
+export function monthGrid(ym: string): (string | null)[][] {
+  const [y, m] = ym.split("-").map(Number);
+  const first = new Date(Date.UTC(y, m - 1, 1));
+  const days = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const cells: (string | null)[] = Array(first.getUTCDay()).fill(null);
+  for (let i = 1; i <= days; i++) cells.push(`${ym}-${String(i).padStart(2, "0")}`);
+  while (cells.length % 7) cells.push(null);
+  const weeks: (string | null)[][] = [];
+  for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
+  return weeks;
+}

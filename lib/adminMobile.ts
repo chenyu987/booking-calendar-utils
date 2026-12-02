@@ -3,7 +3,9 @@
 // 桌面是「侧边栏 | 内容」横排，侧边栏是鼠标拖宽度的。手机上
 // 侧边栏就把 400px 宽的屏幕吃掉一大半，内容被挤成一个字一列，而且手指拖不动那根条。
 // 所以窄屏下：
-//   · 侧边栏变成左边滑出来的抽屉，顶上一条带 ☰ 的顶栏（开关状态在 ResizableNav）
+//   · 侧边栏变成左边滑出来的抽屉，☰ 浮在页面标题左边（开关状态在 ResizableNav）。
+//     原来顶上单独一条「☰ Admin 后台」顶栏，占一行又没内容，2026-12-02 用户让去掉：
+//     ☰ 绝对定位在内容区左上角，跟标题同一行，每页的 h1 往右让出位置
 //   · 排期总览日历右边那根改每行几天的竖条藏掉（手指拖不动）
 //   · 内容占满宽度；宽表格包 <MobileScroll>，在自己的框里横滑，不把整页撑宽
 //
@@ -16,9 +18,10 @@ export const MOBILE_BREAKPOINT = 768;
 // 吞掉了中间一大段（实测产物里只剩 `@media (max-width:768.admin-main>main…`），整条规则失效
 export const ADMIN_MOBILE_CSS = [
   "@media (max-width:" + MOBILE_BREAKPOINT + "px){",
-  ".admin-shell{flex-direction:column}",
-  ".admin-topbar{display:flex!important;align-items:center;gap:10px;position:sticky;top:0;z-index:900;" +
-    "padding:8px 10px;background:var(--bg);border-bottom:1px solid var(--border)}",
+  ".admin-shell{flex-direction:column;position:relative}",
+  // top:10 / left:10 = .admin-main 的内边距，高 28 = 标题（20px 字）那一行的高：跟标题同一行、上下居中
+  ".admin-topbar{display:flex!important;align-items:center;position:absolute;top:10px;left:10px;height:28px;z-index:900}",
+  ".admin-main h1{margin-left:40px!important;line-height:28px}",
   ".admin-nav{position:fixed;top:0;left:0;bottom:0;z-index:1001;width:max-content!important;min-width:150px;max-width:80vw;" +
     "overflow-y:auto!important;background:var(--bg);border-right:1px solid var(--border);" +
     "transform:translateX(-100%);transition:transform .2s ease;visibility:hidden}",
@@ -40,13 +43,12 @@ export const ADMIN_MOBILE_CSS = [
   // Provider 管理「新增」那排的「地址 ▾」浮出来的小面板：桌面上贴着按钮往右长 260px，手机上按钮换行到靠右，
   // 面板伸出屏外（599px），右半边点不着。手机上改成左右各留 16px 铺满屏宽；top 不设 = 还在按钮正下方
   ".addr-pop-panel{position:fixed!important;left:16px!important;right:16px!important;width:auto!important;top:auto!important;box-sizing:border-box}",
-  "#resource-panel[data-expanded]{position:fixed;top:45px;left:0;bottom:0;z-index:800;" +
+  "#resource-panel[data-expanded]{position:fixed;top:0;left:0;bottom:0;z-index:800;" +
     "width:min(320px,88vw)!important;margin:0!important;padding:10px;box-sizing:border-box;" +
     "overflow-y:auto;background:var(--bg);border-right:1px solid var(--border);box-shadow:4px 0 16px rgba(0,0,0,.15)}",
-  // 贴顶的浮条（分配浮动条、多选条、出错提示…，都带 top-pin）桌面上是 top:8px，手机上那里是顶栏
-  // （45px 高、z-index 900），整条被盖住看不见 —— 点了单子像是没反应。挪到顶栏下面，
-  // 层级压过展开的资源面板（800），但低于导航抽屉（1000+）
-  ".top-pin{top:53px!important;z-index:850!important}",
+  // 贴顶的浮条（分配浮动条、多选条、出错提示…，都带 top-pin）层级压过展开的资源面板（800），但低于导航抽屉（1000+）。
+  // 原来还往下挪到 53px 给顶栏让位，顶栏去掉了（2026-12-02），回到桌面那个 top:8px
+  ".top-pin{z-index:850!important}",
   // 分配浮动条（真的那条和点下去先抢画的那条，两边同一套）内容要 600px 上下，手机屏一半宽都不到：
   // 「正在分配：谁」独占第一行，按钮往下换行。不换行的话名字被挤成 0、右边几个按钮出了屏
   // 宽度要写死：fixed + 换行的话浏览器按最窄的排法收缩，一样东西一行、竖着摞五行

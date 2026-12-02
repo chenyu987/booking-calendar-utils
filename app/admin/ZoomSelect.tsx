@@ -5,7 +5,8 @@ import { useState } from "react";
 // 日历的缩放下拉（排期总览、Match、Referral 三张日历共用一份）。
 // 纯前端，跟 Google Sheet 右下角调百分比一个作用：订单多的时候缩小看全局；
 // 手机上尤其要用 —— 100% 一屏只看得到两三天。
-export const ZOOM_LEVELS = [50, 75, 90, 100, 125, 150, 200];
+// 2026-12-02 用户要多几档：往小加到 25%（手机上一屏看更多天），中间补细，往大加到 300%
+export const ZOOM_LEVELS = [25, 33, 40, 50, 60, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200, 250, 300];
 
 export function ZoomSelect({ value, onChange }: { value: number; onChange: (z: number) => void }) {
   return (
