@@ -18,7 +18,7 @@ beforeEach(() => {
   vi.resetModules();
   admin = "admin1";
   fake = createFakeSupabase({
-    admins: [{ id: "admin1" }],
+    admins: [{ id: "admin1" }, { id: "admin2" }],
     people: [{ id: "r1", chat_name: "天" }],
     customers: [{ id: "r1" }],
     orders: [],
@@ -51,6 +51,21 @@ describe("拖空白建单", () => {
     const o = fake.db.orders[0];
     expect(o).toMatchObject({ admin_id: "admin1", amount: 90, status: "created", demand_days: ["2026-12-01"] });
     expect(fake.db.person_contacts).toEqual([expect.objectContaining({ person_id: o.customer_id, admin_id: "admin1" })]);
+  });
+
+  it("弹窗里改了记到谁名下 → 单子和客人都记到选的那个人，不是当前身份", async () => {
+    const r = await post({ ...ok, admin_id: "admin2" });
+    expect(r.status).toBe(200);
+    expect(r.json.admin_id).toBe("admin2");
+    const o = fake.db.orders[0];
+    expect(o.admin_id).toBe("admin2");
+    expect(fake.db.person_contacts).toEqual([expect.objectContaining({ person_id: o.customer_id, admin_id: "admin2" })]);
+  });
+
+  it("选的人库里没有 → 拦住，不悄悄退回当前身份", async () => {
+    expect((await post({ ...ok, admin_id: "谁" })).status).toBe(400);
+    expect(fake.db.orders).toHaveLength(0);
+    expect(fake.db.person_contacts).toHaveLength(0);
   });
 
   it("填了备注才写备注", async () => {

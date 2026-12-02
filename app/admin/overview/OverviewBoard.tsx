@@ -91,7 +91,7 @@ export default function OverviewBoard({
   serverAssigningId: string | null;
   /** 资源清单里跟数据无关、服务端拼好的那些（链接、cookie 里的收起状态） */
   resourcePanel: Pick<ResourcePanelProps, "season" | "initialCollapsed" | "filtersCollapsed" | "loadError">;
-  newOrder: Pick<NewOrderProps, "adminName" | "adminId" | "dayPrices">;
+  newOrder: Pick<NewOrderProps, "adminId" | "dayPrices">;
   instant: Pick<InstantProps, "exitHref" | "deleteAction">;
   /** 筛选那一排（服务端画的，跟数据无关） */
   filters: React.ReactNode;
@@ -236,6 +236,7 @@ export default function OverviewBoard({
                   laneCount={band.laneCount}
                   assigningOrderId={serverAssigningIdForBands}
                   {...newOrder}
+                  admins={params.admins}
                   itemMode={params.itemMode}
                 />
                 {/* peak date 的整列底色。单独铺一层是因为日期条只有表头那一格，

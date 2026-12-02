@@ -340,7 +340,6 @@ export default async function OverviewPage(
           loadError: resourceError?.message,
         }}
         newOrder={{
-          adminName: currentAdmin?.name ?? null,
           adminId: currentAdmin?.id ?? null,
           dayPrices,
         }}

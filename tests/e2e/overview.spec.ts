@@ -591,8 +591,8 @@ test.describe("建单弹窗的人数框", () => {
 
     await page.getByPlaceholder("客人昵称").fill("测试客户");
     await expect(create).toBeEnabled();
-    // 能建的时候那个位置说「记到谁名下」—— 切错了身份，点「创建」之前还看得见
-    await expect(page.getByText("客人记到 Admin1 名下")).toBeVisible();
+    // 那个位置是「记到谁名下」的下拉，默认当前身份 —— 切错了身份，点「创建」之前还看得见、还能改
+    await expect(page.getByLabel("客人记到谁名下")).toHaveValue("admin-admin1");
   });
 
   test("金额按设置里的每人每天单价自动填（Alpha 40 / Beta 50），能改", async ({ page }) => {
@@ -633,7 +633,47 @@ test.describe("建单弹窗的人数框", () => {
     await openPopup(page, null);
     await page.getByPlaceholder("客人昵称").fill("测试客户");
     await expect(page.getByRole("button", { name: "创建" })).toBeDisabled();
-    await expect(page.getByText("先在标题旁边选当前身份")).toBeVisible();
+    // 下拉空着、写着「选一个」；在弹窗里选了人就能建（不用先去标题旁边切）
+    const provider = page.getByLabel("客人记到谁名下");
+    await expect(provider).toHaveValue("");
+    await expect(provider.locator("option:checked")).toHaveText("选一个");
+    await provider.selectOption({ label: "admin2" });
+    await expect(page.getByRole("button", { name: "创建" })).toBeEnabled();
+  });
+
+  test("弹窗里改了记到谁名下，提交的就是选的人（当前身份不变）", async ({ page }) => {
+    await openPopup(page);
+    await page.getByPlaceholder("客人昵称").fill("测试客户");
+    await page.getByLabel("客人记到谁名下").selectOption({ label: "admin2" });
+    // 只看发出去的是什么，不真建：假库是整个跑测试期间共用的，真建一单后面「按管理员筛」那几条就数错了
+    await page.route("**/admin/overview/create-order", (r) => r.fulfill({ status: 400, json: { error: "测试不真建" } }));
+    const req = page.waitForRequest((r) => r.url().includes("/admin/overview/create-order"));
+    await page.getByRole("button", { name: "创建" }).click();
+    expect((await req).postDataJSON().admin_id).toBe("admin-admin2");
+    await expect(page.getByLabel("当前身份")).toHaveValue("admin-admin1");
+  });
+
+  test("中文输入法上屏的回车不建单，再按一次普通回车才建", async ({ page }) => {
+    await openPopup(page);
+    const name = page.getByPlaceholder("客人昵称");
+    await name.fill("dww");
+    // 不真建（同上：假库共用，真建会让后面的测试数错）
+    await page.route("**/admin/overview/create-order", (r) => r.fulfill({ status: 400, json: { error: "测试不真建" } }));
+    let posts = 0;
+    page.on("request", (r) => {
+      if (r.url().includes("/admin/overview/create-order")) posts++;
+    });
+    // 真输入法打不出来，按浏览器发的样子造：Chrome 是 isComposing，Safari 是 isComposing=false + keyCode 229
+    await name.evaluate((el) => {
+      el.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", keyCode: 229, isComposing: true, bubbles: true, cancelable: true }));
+      el.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", keyCode: 229, isComposing: false, bubbles: true, cancelable: true }));
+    });
+    await page.waitForTimeout(400);
+    expect(posts).toBe(0);
+    await expect(page.locator('[data-new-order-popup="true"]')).toBeVisible();
+    const req = page.waitForRequest((r) => r.url().includes("/admin/overview/create-order"));
+    await name.press("Enter");
+    await req;
   });
 
   test("标题旁边切身份，建单弹窗跟着变", async ({ page }) => {
@@ -650,7 +690,7 @@ test.describe("建单弹窗的人数框", () => {
     await page.mouse.dblclick((Math.max(box.x, 0) + Math.min(box.x + box.width, vw)) / 2, box.y + box.height - 20);
     await page.locator('[data-new-order-popup="true"]').waitFor();
     await page.getByPlaceholder("客人昵称").fill("测试客户");
-    await expect(page.getByText("客人记到 admin2 名下")).toBeVisible();
+    await expect(page.getByLabel("客人记到谁名下")).toHaveValue("admin-admin2");
   });
 });
 

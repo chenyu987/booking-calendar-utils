@@ -37,9 +37,12 @@ export async function POST(req: NextRequest) {
   const amount = amountRaw === "" ? null : Number(amountRaw);
   if (amount !== null && !Number.isFinite(amount)) return NextResponse.json({ error: "金额不对" }, { status: 400 });
 
-  // 当前身份（标题旁边那个下拉；没切过就是登录的那个人，middleware 定的）：这单的客人记成这个管理员的。
+  // 记到谁名下：弹窗里那个下拉（默认是当前身份，建单时可以改，2026-12-01 加的）传 admin_id；
+  // 没传（旧页面）才退回当前身份（标题旁边那个下拉；没切过就是登录的那个人，middleware 定的）。
+  // 传了就只认它 —— 库里没这个人照样拦，**不悄悄退回当前身份**，不然记到了谁名下跟弹窗上写的对不上。
   // id 得在库里真有这个人。**跟找客人那条查询并排跑**，不多等一个来回
-  const adminId = (await currentAdminId()) ?? "";
+  const requestedAdmin = str("admin_id");
+  const adminId = requestedAdmin || ((await currentAdminId()) ?? "");
   const findAdmin = async () => {
     if (!adminId) return null;
     const { data } = await supabase.from("admins").select("id").eq("id", adminId).maybeSingle();
@@ -60,7 +63,7 @@ export async function POST(req: NextRequest) {
   // 拦在任何写库之前。界面上没选身份时「创建」是灰的，这里拦的是旧页面和直接 POST
   if (!admin) {
     return NextResponse.json(
-      { error: "还没选当前身份（排期总览标题旁边），选了才知道这个客人记在谁名下" },
+      { error: requestedAdmin ? "记到谁名下：这个管理员不存在" : "还没选当前身份（排期总览标题旁边），选了才知道这个客人记在谁名下" },
       { status: 400 }
     );
   }

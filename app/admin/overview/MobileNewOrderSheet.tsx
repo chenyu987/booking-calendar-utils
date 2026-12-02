@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { autoTotal, defaultDayPrice, type DayPrices } from "@/lib/pricing";
 import { DATE_INPUT_MAX, dateRangeToArray } from "@/lib/dates";
@@ -9,6 +9,8 @@ import { LOCATION_OPTIONS } from "@/lib/locations";
 import { itemModeLocationBlock, type ItemMode } from "@/lib/itemMode";
 import { refetchOrRefresh } from "./liveData";
 import { primaryBtn } from "./MobileOrderSheet";
+import type { Admin } from "@/lib/admins";
+import { isImeEnter } from "@/lib/ime";
 
 // 排期总览手机版：右下角「＋」弹出来的建单面板。
 //
@@ -19,14 +21,18 @@ import { primaryBtn } from "./MobileOrderSheet";
 
 export default function MobileNewOrderSheet({
   initialDay,
-  adminName,
+  admins,
+  adminId,
   itemMode,
   dayPrices,
   onClose,
   onCreated,
 }: {
   initialDay: string;
-  adminName: string | null;
+  /** 「记到谁名下」下拉的选项 */
+  admins: Admin[];
+  /** 当前身份：「记到谁名下」默认选它，建单时可以改（跟桌面弹窗一样） */
+  adminId: string | null;
   itemMode: ItemMode;
   dayPrices: DayPrices;
   onClose: () => void;
@@ -46,6 +52,11 @@ export default function MobileNewOrderSheet({
   const [note, setNote] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const imeEnterAt = useRef(0);
+  // 记到谁名下：默认当前身份，可以改。null = 没改过，跟着当前身份
+  const [pickedAdmin, setPickedAdmin] = useState<string | null>(null);
+  const providerAdmin = pickedAdmin ?? adminId;
+  const providerAdminName = admins.find((a) => a.id === providerAdmin)?.name ?? null;
 
   // 面板开着时底下那页别跟着滚；关掉还原
   useEffect(() => {
@@ -70,8 +81,8 @@ export default function MobileNewOrderSheet({
     setTotal(autoTotal(perDay, dayCount, parseCount(male) + parseCount(female)) ?? "");
   }, [totalTouched, perDay, dayCount, male, female]);
 
-  const blockedBy = !adminName
-    ? "先在标题旁边选当前身份"
+  const blockedBy = !providerAdminName
+    ? "选一下是谁的客人"
     : !start || !end
       ? "日期没填"
       : end < start
@@ -96,6 +107,7 @@ export default function MobileNewOrderSheet({
           female_count: parseCount(female),
           demand_days: dateRangeToArray(start, end),
           amount: total.trim(),
+          admin_id: providerAdmin ?? "",
         }),
       });
       const body = await res.json().catch(() => ({}));
@@ -112,8 +124,13 @@ export default function MobileNewOrderSheet({
     <div data-m-new style={{ position: "fixed", inset: 0, zIndex: 950, display: "flex", flexDirection: "column", justifyContent: "flex-end" }}>
       <div onClick={onClose} style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,.4)" }} />
       <form
+        // 输入法上屏的回车（lib/ime.ts）不是提交：浏览器自带的「输入框里回车 = 提交」紧跟着就来，记一笔让 onSubmit 扔掉
+        onKeyDown={(e) => {
+          if (isImeEnter(e.nativeEvent)) imeEnterAt.current = Date.now();
+        }}
         onSubmit={(e) => {
           e.preventDefault();
+          if (Date.now() - imeEnterAt.current < 300) return;
           submit();
         }}
         style={{
@@ -218,10 +235,23 @@ export default function MobileNewOrderSheet({
           <textarea name="note" value={note} onChange={(e) => setNote(e.target.value)} rows={2} style={{ ...input, resize: "vertical" }} />
         </Field>
 
+        <Field label="谁的客人">
+          <select value={providerAdminName ? providerAdmin! : ""} onChange={(e) => e.target.value && setPickedAdmin(e.target.value)} style={input}>
+            {!providerAdminName && (
+              <option value="" disabled>
+                选一个
+              </option>
+            )}
+            {admins.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+
         {error && <div style={{ color: "var(--danger)", fontSize: 14 }}>{error}</div>}
-        <div style={{ fontSize: 13, color: blockedBy ? "var(--warn)" : "var(--text-muted)" }}>
-          {blockedBy || `客人记到 ${adminName} 名下`}
-        </div>
+        {blockedBy && <div style={{ fontSize: 13, color: "var(--warn)" }}>{blockedBy}</div>}
         <button type="submit" disabled={!!blockedBy || submitting} style={{ ...primaryBtn, opacity: blockedBy || submitting ? 0.4 : 1 }}>
           {submitting ? "建单中…" : "创建"}
         </button>

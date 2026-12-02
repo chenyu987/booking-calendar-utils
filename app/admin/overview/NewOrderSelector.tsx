@@ -12,6 +12,8 @@ import { getSelection as getAssignSelection, requestExit, useAssignSelection } f
 import { getCopiedOrder, isPasteKey, isTextClipboardTarget, lastPointer, setCopiedOrder, type CopiedOrder } from "./orderClipboard";
 import { itemModeLocationBlock, type ItemMode } from "@/lib/itemMode";
 import { refetchRows } from "./liveData";
+import type { Admin } from "@/lib/admins";
+import { isImeEnter } from "@/lib/ime";
 
 const GAP = 2;
 const POPUP_WIDTH = 260;
@@ -26,7 +28,7 @@ export default function NewOrderSelector({
   rowHeight,
   laneCount,
   assigningOrderId: serverAssigningId,
-  adminName,
+  admins,
   adminId,
   itemMode,
   dayPrices,
@@ -36,9 +38,10 @@ export default function NewOrderSelector({
   rowHeight: number;
   laneCount: number;
   assigningOrderId: string | null;
-  /** 当前身份（标题旁边那个下拉）。null = 还没选，不让建 —— 不知道这个客人该记在谁名下 */
-  adminName: string | null;
-  /** 当前身份的 id。新单记到他名下（orders.admin_id），建完要看它跟管理员筛选对不对得上 */
+  /** 弹窗里「记到谁名下」下拉的选项 */
+  admins: Admin[];
+  /** 当前身份（标题旁边那个下拉）的 id：弹窗里「记到谁名下」默认选它，建单时可以改。
+      null = 还没选当前身份，下拉也空着，选了才让建 —— 不知道这个客人该记在谁名下 */
   adminId: string | null;
   /** 标题旁边「全部 / Alpha / Beta」开关（lib/itemMode.ts）：地点名只提示这一边的，填了另一边的不让建 */
   itemMode: ItemMode;
@@ -50,6 +53,8 @@ export default function NewOrderSelector({
   const assigningOrderId = useAssignSelection(serverAssigningId);
   const router = useRouter();
   const containerRef = useRef<HTMLDivElement>(null);
+  // 上一次「输入法上屏的回车」是什么时候（lib/ime.ts）：紧跟着来的提交是它带出来的，不算
+  const imeEnterAt = useRef(0);
   const dragRef = useRef<{ startIdx: number; row: number } | null>(null);
   const [selection, setSelection] = useState<Selection | null>(null);
   // 弹窗里实际提交用的日期范围，跟 selection 分开：selection 只是画那个虚线预览框用的
@@ -70,6 +75,11 @@ export default function NewOrderSelector({
   // 自己动过就不再自动填：单价改过就不按地点换默认价，总价改过就不再按单价 × 天数 × 人数重算
   const [perDayTouched, setPerDayTouched] = useState(false);
   const [totalTouched, setTotalTouched] = useState(false);
+  // 弹窗里「记到谁名下」改过没有：null = 没改，跟着当前身份（adminId）走。
+  // 不在打开弹窗时把 adminId 抄一份进来 —— 标题旁边切了身份，没动过的弹窗应该跟着变
+  const [pickedAdmin, setPickedAdmin] = useState<string | null>(null);
+  const providerAdmin = pickedAdmin ?? adminId;
+  const providerAdminName = admins.find((a) => a.id === providerAdmin)?.name ?? null;
   const [error, setError] = useState("");
   // 建单 / 粘贴失败的提示：弹窗这时候已经关了，得有个独立的地方告诉用户没建成
   const [failed, setFailed] = useState<string | null>(null);
@@ -95,6 +105,7 @@ export default function NewOrderSelector({
     setTotalPrice("");
     setPerDayTouched(false);
     setTotalTouched(false);
+    setPickedAdmin(null);
     setError("");
     // 这个也要清：漏了的话建单那一下把它设成 true 之后就再没人改回来，
     // 下次开弹窗按钮会一直显示"建单中…"并且是禁用的
@@ -277,6 +288,7 @@ export default function NewOrderSelector({
       female_count: parseCount(female),
       demand_days: days,
       amount: totalPrice.trim(),
+      admin_id: providerAdmin ?? "",
     };
 
     // 先把弹窗关掉、同时在日历上画一个占位色块再等服务端：写库要一两秒，
@@ -302,7 +314,7 @@ export default function NewOrderSelector({
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok || typeof body.id !== "string") throw new Error(body.error ?? `HTTP ${res.status}`);
-      goToNewOrder(body.id, payload.location, body.admin_id ?? adminId, true);
+      goToNewOrder(body.id, payload.location, body.admin_id ?? payload.admin_id, true);
     } catch (err: any) {
       // 弹窗已经关了，错误得单独提示一下，不然建单失败会悄无声息
       setPending(null);
@@ -429,8 +441,8 @@ export default function NewOrderSelector({
   // 没填昵称**不在这里拦**：框就在正上方、空着、光标在里面，再写一行「填一下
   // 客人的昵称」是多余的。按钮照常可点，点了由输入框的 required 当场指出来
   // （浏览器自己的气泡，落在那个框上）
-  const blockedBy = !adminName
-    ? "先在标题旁边选当前身份"
+  const blockedBy = !providerAdminName
+    ? "选一下记到谁名下"
     : !dateStart || !dateEnd
     ? "先在日历上选一段日子"
     : dateEnd < dateStart
@@ -550,10 +562,19 @@ export default function NewOrderSelector({
           onMouseDown={(e) => e.stopPropagation()}
           onSubmit={(e) => {
             e.preventDefault();
+            if (Date.now() - imeEnterAt.current < 300) return;
             submit();
           }}
           onKeyDown={(e) => {
             if (e.key === "Escape") resetAll();
+            // 输入法拿去上屏的回车（中文输入法里打了字母，回车把字母打出来）不是提交：
+            // 原来一按就建了一张空单。
+            // 也不 preventDefault（上屏是输入法自己的事），所以浏览器自带的「输入框里回车 = 提交」可能还会来，
+            // 记一笔让 onSubmit 认出来扔掉
+            if (isImeEnter(e.nativeEvent)) {
+              imeEnterAt.current = Date.now();
+              return;
+            }
             if (e.key === "Enter") {
               e.preventDefault();
               // 走 requestSubmit 而不是直接 submit()：这样回车也过一遍 required，
@@ -694,20 +715,46 @@ export default function NewOrderSelector({
             </label>
           </div>
           {error && <div style={{ fontSize: 12, color: "var(--danger)" }}>{error}</div>}
+          {/* 「创建」为什么灰着。原来跟「记到谁名下」共用底下那个位置（拦住时顶掉它），现在那儿是个下拉，
+              不能被顶掉（不然地点名填错的时候想改记到谁名下都改不了），原因单独一行。没选人那条下拉自己写着「选一个」 */}
+          {blockedBy && providerAdminName && !submitting && (
+            <div style={{ fontSize: 12, opacity: 0.7 }}>{blockedBy}</div>
+          )}
           <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", alignItems: "center" }}>
             {/* marginRight:auto 把提示顶到左边：它出现/消失的时候，右边这两个按钮
                 一动不动。放进 flex 流里靠 gap 撑的话，按钮会横着跳一下 */}
-            {/* 没被拦的时候这个位置说「记到谁名下」：建完这个客人就挂到当前身份上了，
-                得让人在点「创建」之前看得见，切错了身份还来得及改 */}
+            {/* 这个位置说「记到谁名下」：建完这个客人就挂到这个管理员上了（这一单也记成他的），
+                得让人在点「创建」之前看得见，不对还来得及改 */}
+            {/* 记到谁名下默认是当前身份，建单时可以就地改（2026-12-01）：比如自己在用着 Admin1 的身份，
+                替 admin2 的客人建一单，不用先去标题旁边切过去再切回来。只管这一单，不动当前身份 */}
             {!submitting && (
-              <span style={{ marginRight: "auto", fontSize: 12, opacity: 0.7 }}>
-                {blockedBy || `客人记到 ${adminName} 名下`}
+              <span style={{ marginRight: "auto", minWidth: 0, fontSize: 12, display: "flex", alignItems: "center", gap: 3, whiteSpace: "nowrap" }}>
+                {/* 前面不带「客人记到」：弹窗只有 260 宽，带着下拉就被挤得只剩「mus」，用户也说不要（2026-12-01） */}
+                <select
+                  aria-label="客人记到谁名下"
+                  value={providerAdminName ? providerAdmin! : ""}
+                  onChange={(e) => e.target.value && setPickedAdmin(e.target.value)}
+                  title="客人和这一单记到哪个管理员名下"
+                  style={{ fontSize: 12, padding: "1px 0", color: "var(--text)", minWidth: 0 }}
+                >
+                  {!providerAdminName && (
+                    <option value="" disabled>
+                      选一个
+                    </option>
+                  )}
+                  {admins.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.name}
+                    </option>
+                  ))}
+                </select>
+                <span style={{ opacity: 0.7 }}>名下</span>
               </span>
             )}
             <button
               type="button"
               onClick={resetAll}
-              style={{ fontSize: 13, padding: "4px 10px", cursor: "pointer" }}
+              style={{ fontSize: 13, padding: "4px 10px", cursor: "pointer", flexShrink: 0, whiteSpace: "nowrap" }}
             >
               取消
             </button>
@@ -717,6 +764,8 @@ export default function NewOrderSelector({
               style={{
                 fontSize: 13,
                 padding: "4px 10px",
+                flexShrink: 0,
+                whiteSpace: "nowrap",
                 cursor: formInvalid ? "default" : "pointer",
                 background: "var(--ok)",
                 color: "var(--on-solid)",

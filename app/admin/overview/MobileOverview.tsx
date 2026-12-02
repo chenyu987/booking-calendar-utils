@@ -45,7 +45,7 @@ export default function MobileOverview({
   model: OverviewModel;
   today: string;
   /** 建单要的：当前身份（没选不给建）、默认单价 */
-  newOrder: { adminName: string | null; dayPrices: DayPrices };
+  newOrder: { adminId: string | null; dayPrices: DayPrices };
   itemMode: ItemMode;
   /** 详情里「谁的单」下拉 */
   admins: Admin[];
@@ -332,7 +332,8 @@ export default function MobileOverview({
       {creating && (
         <MobileNewOrderSheet
           initialDay={day}
-          adminName={newOrder.adminName}
+          admins={admins}
+          adminId={newOrder.adminId}
           itemMode={itemMode}
           dayPrices={newOrder.dayPrices}
           onClose={() => setCreating(false)}
