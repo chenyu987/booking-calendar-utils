@@ -121,6 +121,11 @@ export default async function CustomersAdminPage(
     <main>
       <h1 style={pageTitleStyle}>Customer 管理</h1>
 
+      {/* 新增默认收起（2026-12-02 用户要的）：平时到这页是来搜人的，这排框跟下面的筛选长得像，
+          老是在这儿打了名字点下去，就新建出一个同名的空客人（gina 就这么多出来一个）。
+          客人一般在排期总览建单时顺手建，这里很少用。原生 <details>，不用客户端组件 */}
+      <details style={{ marginBottom: 8 }}>
+        <summary style={{ cursor: "pointer", fontSize: 13, color: "var(--text-muted)", width: "fit-content" }}>＋ 新增 Customer</summary>
       <form action={createCustomer} style={formStyle}>
         {/* 昵称排第一：认人、显示都靠它。称呼（First/Last name）留给以后注册用户自己填，这里不放 */}
         <input name="chat_name" placeholder="昵称 *" required style={inputStyle} />
@@ -142,6 +147,7 @@ export default async function CustomersAdminPage(
           新增 Customer
         </button>
       </form>
+      </details>
 
       {error && <p style={{ color: "crimson" }}>{error.message}</p>}
 

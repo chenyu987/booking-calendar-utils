@@ -208,8 +208,9 @@ export default function MobileOverview({
                 color: selected ? "var(--on-solid)" : peak ? "var(--peak)" : isWeekend(d) ? "var(--warn)" : "var(--text)",
                 textAlign: "center",
                 position: "relative",
-                outline: d === today && !selected ? "2px solid var(--text)" : undefined,
-                outlineOffset: -2,
+                // 今天那格的外圈用周末字那个橙色、加粗到 3px（--warn，2026-12-02 用户要的：要一眼跳出来），原来是 2px 黑的
+                outline: d === today && !selected ? "3px solid var(--warn)" : undefined,
+                outlineOffset: -3, // 跟粗细一样：整圈画在格子里面，不被横滑那条的边裁掉
               }}
             >
               <div style={{ fontSize: 11, opacity: 0.85 }}>{weekday}</div>
