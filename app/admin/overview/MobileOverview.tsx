@@ -9,6 +9,7 @@ import { computeNeed, formatNeed } from "@/lib/assignment";
 import { formatDayRanges, isWeekend, shortLabel } from "@/lib/dates";
 import { isPeakDate } from "@/lib/peakDates";
 import { statusColor, STATUS_LABELS } from "@/lib/orderStatus";
+import { effectiveAdminId, frameColor, frameInnerColor, orderFrame } from "@/lib/orderFrame";
 import { isUnknownLocation } from "@/lib/locations";
 import { MOBILE_BREAKPOINT } from "@/lib/adminMobile";
 import { change, daySummary, type DayOrder, type Tally } from "@/lib/daySummary";
@@ -24,7 +25,8 @@ import type { Admin } from "@/lib/admins";
 // 桌面那张「日期 × 色块」的日历是给大屏 + 鼠标设计的：一列 150px，手机一屏只放得下两天，
 // 色块里的字小到看不清，点、拖都对不准。手机上真正要干的是：看某一天有哪些单、
 // 点开一单改状态 / 金额 / 备注、分配、建新单（2026-12-01 用户定的）。所以换一种排法：
-//   · 顶上一条横滑的日期条，每天带「几单 / 有没有没配齐的」
+//   · 顶上一条横滑的日期条，每天带「几单」。**不标没配齐的红点**（2026-12-02 用户说的）：
+//     资源一般不会那么早配，往后的日子几乎天天都没配齐，红点满屏都是，等于没标
 //   · 下面竖着列**这一天在滑的**所有单子，一单一张大卡片
 //   · 点卡片从底下弹出详情面板（MobileOrderSheet）
 //
@@ -68,21 +70,18 @@ export default function MobileOverview({
   const sp = useSearchParams();
   const { timeline, withDays, assignedTo, noteByDay } = model;
 
-  // 每天几单、几单没配齐（日期条上的小字和红点）
+  // 每天几单（日期条上的小字）
   const perDay = useMemo(() => {
-    const m = new Map<string, { count: number; open: number }>();
+    const m = new Map<string, { count: number }>();
     for (const o of withDays as any[]) {
-      const need = computeNeed(o, assignedTo.get(o.id) ?? []);
-      const counts = !["cancelled", "unconfirmed"].includes(o.status);
       for (const d of o.demand_days as string[]) {
-        const cur = m.get(d) ?? { count: 0, open: 0 };
+        const cur = m.get(d) ?? { count: 0 };
         cur.count += 1;
-        if (counts && !need.isComplete) cur.open += 1;
         m.set(d, cur);
       }
     }
     return m;
-  }, [withDays, assignedTo]);
+  }, [withDays]);
 
   // 默认看哪天：地址栏上的 → 今天（在日历范围里的话）→ 第一个有单子的日子 → 日历第一天
   const fallbackDay =
@@ -216,20 +215,6 @@ export default function MobileOverview({
               <div style={{ fontSize: 11, opacity: 0.85 }}>{weekday}</div>
               <div style={{ fontSize: 15, fontWeight: 600 }}>{date}</div>
               <div style={{ fontSize: 11, opacity: 0.85, minHeight: 14 }}>{info ? `${info.count}单` : ""}</div>
-              {info && info.open > 0 && (
-                <span
-                  aria-label="有没配齐的"
-                  style={{
-                    position: "absolute",
-                    top: 4,
-                    right: 5,
-                    width: 7,
-                    height: 7,
-                    borderRadius: "50%",
-                    background: "var(--danger)",
-                  }}
-                />
-              )}
             </button>
           );
         })}
@@ -356,6 +341,8 @@ export default function MobileOverview({
             day={day}
             cards={assignedTo.get(o.id) ?? []}
             note={model.instantEditors[o.id]?.note ?? ""}
+            admins={admins}
+            primaryAdminId={primaryAdminId}
             onOpen={() => setOpenId(o.id)}
           />
         ))}
@@ -412,15 +399,29 @@ function OrderCard({
   day,
   cards,
   note,
+  admins,
+  primaryAdminId,
   onOpen,
 }: {
   o: any;
   day: string;
   cards: any[];
   note: string;
+  admins: Admin[];
+  primaryAdminId: string | null;
   onOpen: () => void;
 }) {
   const c = statusColor(o.status);
+  // 外框跟电脑版色块同一份算法（lib/orderFrame.ts）：非主要管理员的单是他的颜色、Beta 的单青色
+  // （Beta 又是别人的单，里面再叠一圈他的颜色）。手机上不放颜色图例（2026-12-02 用户说的：
+  // 占地方，哪个颜色是谁他记得）。左边那道 4px 的粗条还是状态色
+  const providerId = effectiveAdminId(o.admin_id, primaryAdminId);
+  const frame = orderFrame({
+    statusBorder: c.border,
+    adminColor: frameColor(o.location, providerId, admins, primaryAdminId),
+    innerColor: frameInnerColor(o.location, providerId, admins, primaryAdminId),
+    assigning: false,
+  });
   const need = computeNeed(o, cards);
   const days = [...(o.demand_days as string[])].sort();
   const nth = days.indexOf(day) + 1;
@@ -440,7 +441,8 @@ function OrderCard({
         width: "100%",
         padding: "7px 10px",
         borderRadius: 8,
-        border: `1px solid ${c.border}`,
+        border: frame.border,
+        boxShadow: frame.boxShadow,
         borderLeft: `4px solid ${c.border}`,
         background: c.bg,
         color: c.text,
