@@ -3,6 +3,7 @@
 import ResizableOrderBlock from "./ResizableOrderBlock";
 import OptimisticEditForm from "./OptimisticEditForm";
 import { UnassignButton } from "./AssignActions";
+import HolderCopyName from "./HolderCopyName";
 import LocationInput from "@/components/LocationInput";
 import { statusOptions } from "@/lib/orderStatus";
 import {
@@ -487,7 +488,11 @@ export default function AssignEditor({
                         style={{ position: "relative", whiteSpace: "pre" }}
                       >
                         {i > 0 ? " " : ""}
-                        <span
+                        <HolderCopyName
+                          // 点名字 = 复制持有人文档里这个人那一段 + 打开文档（点叉才是撤销分配）
+                          resourceId={s.id}
+                          orderId={d.orderId}
+                          label={s.label}
                           // 分配态里同样标红 —— 两个状态得说同一件事
                           style={
                             s.clash
@@ -499,9 +504,7 @@ export default function AssignEditor({
                                 }
                               : undefined
                           }
-                        >
-                          {s.label}
-                        </span>
+                        />
                         <UnassignButton
                           orderId={d.orderId}
                           resourceId={s.id}

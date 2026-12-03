@@ -1,5 +1,6 @@
 "use client";
 
+import { useHolderCopy, Icon, ICON_COPY, ICON_CHECK, ICON_X } from "./useHolderCopy";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { OverviewModel } from "@/lib/overviewModel";
@@ -489,6 +490,12 @@ function AssignSection({
         <span style={{ fontSize: 14, color: need.isComplete ? "var(--ok)" : "var(--warn)", fontWeight: 500 }}>
           {need.isComplete ? "✓ 已配齐" : formatNeed(need)}
         </span>
+        {/* 一键复制这单所有人（男1 / 女1 …），配了资源才有 */}
+        {cards.length > 0 && (
+          <span style={{ marginLeft: "auto", alignSelf: "center" }}>
+            <HolderCopyAllButton orderId={o.id} />
+          </span>
+        )}
       </div>
 
       {cards.length > 0 && (
@@ -510,9 +517,11 @@ function AssignSection({
               <Avatar path={s.holder_photo_path} name={s.holder_name} onZoom={setZoom} />
               <HolderLines s={s} bookings={model.bookingsByResource.get(s.id) ?? []} today={today} />
               {clashOf.get(s.id) && <span style={{ fontSize: 12, color: "var(--danger)", flexShrink: 0 }}>⚠ 撞单</span>}
+              {/* 复制持有人文档里这个人那一段（电脑版是点资源名；手机上点名字没人想得到，放个看得见的按钮） */}
+              <HolderCopyButton resourceId={s.id} orderId={o.id} name={s.holder_name ?? ""} />
               {/* 确认做在按钮上，**不用 window.confirm**：Claude 自带的浏览器会把原生弹窗当「取消」，
                   点了跟没点一样（2026-12-01 用户在那儿点「撤掉」没反应）。电脑版「删除这单」早就是这么做的：
-                  点一下变红「确认撤掉」，再点一下才撤；3 秒不点自己变回来 */}
+                  点一下变红，再点一下才撤；3 秒不点自己变回来 */}
               <button
                 type="button"
                 aria-label={confirming === s.id ? `确认撤掉 ${s.holder_name}` : `撤掉 ${s.holder_name}`}
@@ -525,17 +534,16 @@ function AssignSection({
                     setConfirming(s.id);
                   }
                 }}
+                title={confirming === s.id ? "再点一下确认撤掉" : "撤掉这个资源"}
                 style={{
-                  fontSize: 14,
-                  padding: "6px 10px",
-                  borderRadius: 8,
-                  flexShrink: 0,
+                  ...ICON_BTN,
                   border: confirming === s.id ? "1px solid var(--danger)" : "1px solid var(--border-strong)",
                   background: confirming === s.id ? "var(--danger)" : "var(--surface)",
                   color: confirming === s.id ? "var(--on-solid)" : "var(--danger)",
                 }}
               >
-                {busy === s.id ? "…" : confirming === s.id ? "确认撤掉" : "撤掉"}
+                {/* 等确认：同一个叉，按钮变成红底白叉（大小不变），3 秒不点自己变回来 */}
+                {busy === s.id ? "…" : <Icon d={ICON_X} />}
               </button>
             </div>
           ))}
@@ -736,5 +744,80 @@ function Avatar({
       }}
       style={{ ...base, objectFit: "cover", display: "block", background: "var(--border)" }}
     />
+  );
+}
+
+// 资源那一条右边的两个图标按钮（复制、撤掉）：**一样大、任何状态下都不变大小**
+// （2026-12-03 用户说的：点前点后别变大小）。状态只换图标和颜色
+const ICON_BTN: React.CSSProperties = {
+  width: 36,
+  height: 36,
+  padding: 0,
+  borderRadius: 8,
+  flexShrink: 0,
+  display: "inline-flex",
+  alignItems: "center",
+  justifyContent: "center",
+  fontSize: 14,
+  lineHeight: 1,
+};
+/** 手机版：复制这单所有人（男1: … 女1: …）。逻辑同上，问的是整单 */
+function HolderCopyAllButton({ orderId }: { orderId: string }) {
+  const { phase, copy, toasts } = useHolderCopy(`order=${encodeURIComponent(orderId)}`, "这单所有人", "再点一下复制全部");
+  return (
+    <>
+      <button
+        type="button"
+        aria-label="复制这单所有人的信息"
+        title={phase === "retry" ? "再点一下复制" : "复制这单所有人的信息"}
+        onClick={copy}
+        disabled={phase === "busy"}
+        style={{
+          // 带字，跟单人那个只有图标的分开；宽度写死，状态变了不变大小
+          height: 32,
+          width: 92,
+          padding: 0,
+          borderRadius: 8,
+          display: "inline-flex",
+          alignItems: "center",
+          justifyContent: "center",
+          gap: 4,
+          fontSize: 13,
+          whiteSpace: "nowrap",
+          border: `1px solid ${phase === "retry" ? "var(--warn)" : "var(--border-strong)"}`,
+          background: "var(--surface)",
+          color: phase === "done" ? "var(--ok)" : phase === "retry" ? "var(--warn)" : "var(--text)",
+        }}
+      >
+        {phase === "busy" ? "…" : <Icon d={phase === "done" ? ICON_CHECK : ICON_COPY} size={16} />}
+        {phase === "busy" ? null : "复制全部"}
+      </button>
+      {toasts}
+    </>
+  );
+}
+
+/** 手机版：复制持有人信息。逻辑跟电脑版点资源名是同一份（useHolderCopy） */
+function HolderCopyButton({ resourceId, orderId, name }: { resourceId: string; orderId: string; name: string }) {
+  const { phase, copy, toasts } = useHolderCopy(`resource=${encodeURIComponent(resourceId)}&order=${encodeURIComponent(orderId)}`, name, "再点一下复制按钮");
+  return (
+    <>
+      <button
+        type="button"
+        aria-label={`复制 ${name} 的信息`}
+        title={phase === "retry" ? "再点一下复制" : "复制持有人信息"}
+        onClick={copy}
+        disabled={phase === "busy"}
+        style={{
+          ...ICON_BTN,
+          border: `1px solid ${phase === "retry" ? "var(--warn)" : "var(--border-strong)"}`,
+          background: "var(--surface)",
+          color: phase === "done" ? "var(--ok)" : phase === "retry" ? "var(--warn)" : "var(--text)",
+        }}
+      >
+        {phase === "busy" ? "…" : <Icon d={phase === "done" ? ICON_CHECK : ICON_COPY} />}
+      </button>
+      {toasts}
+    </>
   );
 }
