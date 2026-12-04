@@ -1247,6 +1247,58 @@ test.describe("复制 / 粘贴一单（像 Excel）", () => {
 // 测试里没有真的 Realtime：「别人」用一个独立的请求改库（不经过这个页面），
 // 再在页面上发一条模拟的广播（E2E 构建里 useLiveRaw 听的是 window 事件）
 test.describe("实时更新", () => {
+  test("别人写了日期备注：广播一到，日期条上就有了，不用刷新", async ({ page }) => {
+    await gotoOverview(page);
+    const header = page.locator("[data-day]").nth(3);
+    const day = (await header.getAttribute("data-day"))!;
+    const note = header.locator(".day-note, .day-note-empty");
+    await expect(note).toHaveText("");
+
+    const fire = (id: number) =>
+      page.evaluate(
+        ([id, day]) =>
+          window.dispatchEvent(
+            new CustomEvent("overview-live-test", { detail: { id, t: "day_notes", row: day, op: "update" } })
+          ),
+        [id, day] as const
+      );
+
+    // 「另一个管理员」写了这天的备注
+    const saved = await page.request.post("/admin/overview/day-note", { data: { day, note: "10am交接" } });
+    expect(saved.ok()).toBe(true);
+    await fire(101);
+    // DayNote 原来只拿 note 当初值，推过来的新值被自己那份 state 挡住，非得整页刷新
+    await expect(note).toHaveText("10am交接", { timeout: 5000 });
+
+    // 清掉，别影响别的测试
+    await page.request.post("/admin/overview/day-note", { data: { day, note: "" } });
+    await fire(102);
+    await expect(note).toHaveText("", { timeout: 5000 });
+  });
+
+  test("日期备注：中文输入法选字时按的回车不算保存", async ({ page }) => {
+    await gotoOverview(page);
+    const header = page.locator("[data-day]").nth(4);
+    await header.locator(".day-note-empty").click();
+    const input = header.locator("input");
+    await input.fill("abc");
+    const posts: string[] = [];
+    page.on("request", (r) => {
+      if (r.url().includes("/admin/overview/day-note")) posts.push(r.postData() ?? "");
+    });
+    // 输入法上屏那一下：Chrome 是 isComposing，Safari 是 keyCode 229
+    await input.evaluate((el) => {
+      el.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", isComposing: true, bubbles: true }));
+      el.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", keyCode: 229, bubbles: true }));
+    });
+    await page.waitForTimeout(300);
+    await expect(input).toBeVisible();
+    expect(posts).toEqual([]);
+    // Esc 撤销，不留东西
+    await input.press("Escape");
+    await expect(input).toHaveCount(0);
+  });
+
   test("别人挪了一单：广播一到，这一单就挪过去了，不整页重新渲染", async ({ page }) => {
     await gotoOverview(page);
     const seg = page.locator(`a[data-order-id="${SHORT_NAME}"][data-edit-seg]`).first();

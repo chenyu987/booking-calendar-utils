@@ -27,6 +27,16 @@ export default function DayNote({
   // 乐观显示：存库要等一个来回，先把打的字显示出来，别让人以为没保存上
   const [shown, setShown] = useState(note);
   const [failed, setFailed] = useState(false);
+  // 库里的值变了（别的电脑 / 别的管理员改的，实时更新推过来；或者自己存完整页刷新）就跟上。
+  // 只拿 note 当初值的话，后来推过来的新值全被这份 state 挡住，非得整页刷新才看得见。
+  // 「上一次的 note」记在 state 里、渲染时比（React 官方的写法），不用 useEffect：
+  // effect 要先画一帧旧值再改，会闪一下
+  const [lastNote, setLastNote] = useState(note);
+  if (note !== lastNote) {
+    setLastNote(note);
+    setShown(note);
+    setFailed(false);
+  }
   // Esc 撤销之后输入框会卸载，卸载会顺带触发一次 blur。用 ref 把「这次是撤销」
   // 传过去，不然 blur 那条路会把刚撤销掉的内容又存回去
   const cancelledRef = useRef(false);
@@ -72,6 +82,9 @@ export default function DayNote({
           cancelledRef.current = false;
         }}
         onKeyDown={(e) => {
+          // 中文输入法选字 / 把拼音当英文上屏时按的回车、Esc 是给输入法的，不算保存或撤销。
+          // keyCode 229：Safari 上屏那一下的回车 isComposing 已经是 false 了，只能靠它认
+          if (e.nativeEvent.isComposing || e.keyCode === 229) return;
           if (e.key === "Enter") {
             e.preventDefault();
             finish(e.currentTarget.value, false);
