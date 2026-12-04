@@ -105,17 +105,22 @@ export default function MobileOverview({
 
   // 左右滑切日期（2026-12-04 用户要的，像原生 app）：左滑后一天、右滑前一天，跟点日期条走同一个 pickDay。
   // 认手势的规矩在 lib/swipeDay.ts（只认明显的横滑，竖着滚列表不误触）。
-  // 管的是日期条下面那一块（标题、小结、单子列表）—— 日期条自己横着滑，不能抢它的。
+  // 管的是日期条往下**一直到屏幕底**的整片：标题、小结、单子列表，还有单子少时下面空着的那片
+  // （2026-12-04 用户要的：原来只认单子那一块，空白处滑不动）。所以手势挂在 document 上、按按下的位置认，
+  // 不挂在某个框上 —— 单子少的时候框只有那么高，下面的空白根本不在任何框里。
+  // 不接的：日期条（它自己横着滑）、日期条上面那几行（标题 / 筛选）、顶栏、导航抽屉、右下角 ＋，
+  // 以及弹着详情 / 建单面板的时候。
   // 手指拖的时候内容跟着走（命令式改 transform，抬手 / 取消 / 卸载都撤掉，见 CLAUDE.md「命令式改了 DOM」）；
   // 切过去了新的一天从那一侧滑进来（Web Animations，放完不留内联样式）
-  // 手势认在外面那层不动的框上（swipeZoneRef），挪的是里面那层（swipeRef）：
-  // 新的一天滑进来那 200ms 里内容是偏的，认在挪的那层上的话，紧接着再滑一下会落空
+  // swipeZoneRef 那层不动，只拿它的顶边当「从哪往下算」；挪的是里面那层（swipeRef）
   const swipeZoneRef = useRef<HTMLDivElement>(null);
   const swipeRef = useRef<HTMLDivElement>(null);
   const swipeLatest = useRef({ day, timeline, pickDay });
   swipeLatest.current = { day, timeline, pickDay };
   /** 刚用过去的方向：下面 useLayoutEffect 换完天以后照它放进场动画 */
   const swipedIn = useRef<-1 | 1 | null>(null);
+  /** 详情 / 建单面板开着：这时候滑动是在面板里，不切日期（值在下面声明 openId / creating 之后更新） */
+  const sheetOpenRef = useRef(false);
   useEffect(() => {
     const zone = swipeZoneRef.current;
     const el = swipeRef.current;
@@ -132,6 +137,13 @@ export default function MobileOverview({
       const t = e.touches[0];
       // 两根手指（缩放）不管；屏幕左右边缘 20px 留给系统的「返回」手势
       if (e.touches.length !== 1 || t.clientX < 20 || t.clientX > window.innerWidth - 20) return reset();
+      if (sheetOpenRef.current) return reset();
+      const target = e.target instanceof Element ? e.target : null;
+      if (target?.closest(".m-day-strip, .admin-nav, .admin-topbar, [data-m-new-btn]")) return reset();
+      // 日期条底边往上（标题、筛选那几行）不接。日期条是 sticky 的，滚下去以后它的底边就是这片的顶
+      const strip = document.querySelector(".m-day-strip");
+      const top = Math.max(zone.getBoundingClientRect().top, strip ? strip.getBoundingClientRect().bottom : 0);
+      if (t.clientY < top) return reset();
       start = { x: t.clientX, y: t.clientY };
       axis = null;
     };
@@ -172,15 +184,15 @@ export default function MobileOverview({
         el.animate([{ transform: `translateX(${dx}px)` }, { transform: "none" }], { duration: 160, easing: "ease-out" });
       }
     };
-    zone.addEventListener("touchstart", onStart, { passive: true });
-    zone.addEventListener("touchmove", onMove, { passive: false });
-    zone.addEventListener("touchend", onEnd);
-    zone.addEventListener("touchcancel", reset);
+    document.addEventListener("touchstart", onStart, { passive: true });
+    document.addEventListener("touchmove", onMove, { passive: false });
+    document.addEventListener("touchend", onEnd);
+    document.addEventListener("touchcancel", reset);
     return () => {
-      zone.removeEventListener("touchstart", onStart);
-      zone.removeEventListener("touchmove", onMove);
-      zone.removeEventListener("touchend", onEnd);
-      zone.removeEventListener("touchcancel", reset);
+      document.removeEventListener("touchstart", onStart);
+      document.removeEventListener("touchmove", onMove);
+      document.removeEventListener("touchend", onEnd);
+      document.removeEventListener("touchcancel", reset);
       reset();
     };
   }, []);
@@ -269,6 +281,7 @@ export default function MobileOverview({
   const [openId, setOpenId] = useState<string | null>(null);
   const closeSheet = useCallback(() => setOpenId(null), []);
   const [creating, setCreating] = useState(false);
+  sheetOpenRef.current = !!openId || creating;
 
   const label = shortLabel(day);
   const dayNote = noteByDay.get(day);

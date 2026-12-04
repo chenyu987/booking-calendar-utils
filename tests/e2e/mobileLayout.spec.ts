@@ -122,7 +122,7 @@ test.describe("手机窄屏", () => {
 
   // 左右滑切日期（2026-12-04）：左滑后一天、右滑前一天；竖着滚列表不能误触。
   // 走 CDP 的真触摸事件（Input.dispatchTouchEvent），跟手机上手指一样一路 touchstart → touchmove → touchend
-  test("排期总览手机版：左右滑切前后一天，竖着滑不换天", async ({ page }) => {
+  test("排期总览手机版：左右滑切前后一天（单子下面的空白处也行），竖着滑 / 日期条上 / 面板开着不换天", async ({ page }) => {
     await goto(page, `/admin/overview?day=${orderDay(3)}`);
     const list = page.locator("[data-m-swipe-zone]");
     await list.waitFor();
@@ -162,6 +162,30 @@ test.describe("手机窄屏", () => {
     // 拖完不留内联 transform（命令式改的要撤）
     await page.waitForTimeout(400);
     expect(await page.locator("[data-m-swipe]").evaluate((el) => (el as HTMLElement).style.transform)).toBe("");
+
+    // 单子下面空着的地方也能滑（2026-12-04 用户要的：原来只认单子那一块）。这天单子少，屏幕底下是空白
+    const lastCard = (await page.locator("[data-m-order]").last().boundingBox())!;
+    const emptyY = 760;
+    expect(lastCard.y + lastCard.height).toBeLessThan(emptyY - 40);
+    await drag(280, emptyY, 80, emptyY);
+    await expect(page).toHaveURL(new RegExp(`day=${orderDay(4)}`));
+    await page.waitForTimeout(300);
+    await drag(80, emptyY, 280, emptyY);
+    await expect(page).toHaveURL(new RegExp(`day=${orderDay(3)}`));
+    await page.waitForTimeout(300);
+
+    // 日期条上横滑是滚日期条，不换天
+    const strip = (await page.locator(".m-day-strip").boundingBox())!;
+    await drag(300, strip.y + strip.height / 2, 100, strip.y + strip.height / 2);
+    await page.waitForTimeout(300);
+    await expect(page).toHaveURL(new RegExp(`day=${orderDay(3)}`));
+
+    // 详情面板开着的时候滑，不换天
+    await page.locator('[data-m-order="ord-main"]').click();
+    await page.waitForTimeout(300);
+    await drag(300, emptyY, 100, emptyY);
+    await page.waitForTimeout(300);
+    await expect(page).toHaveURL(new RegExp(`day=${orderDay(3)}`));
   });
 
   // 当天小结的去年同期（跟电脑版浮层同一份 ./lastYear.ts）：收着不显示、也不去拿；展开了才拿、才显示
