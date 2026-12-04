@@ -78,6 +78,6 @@ export async function middleware(req: NextRequest) {
 }
 
 export const config = {
-  // 静态资源不过：没有要认人的，白白多一道
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:png|jpg|jpeg|svg|ico|webp)$).*)"],
+  // 静态资源不过：没有要认人的，白白多一道。sw.js / offline.html / manifest 也是（PWA 那几样，谁都能拿）
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|sw\\.js$|offline\\.html$|manifest\\.webmanifest$|.*\\.(?:png|jpg|jpeg|svg|ico|webp)$).*)"],
 };

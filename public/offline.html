@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Epbeta · 连不上服务器</title>
+<!-- 断网时 public/sw.js 拿这一页顶上。它是静态文件，读不到 lib/theme.ts 的 token，
+     所以颜色用系统色（Canvas / CanvasText / GrayText），跟着系统亮暗色走，不写十六进制 -->
+<style>
+  :root { color-scheme: light dark; }
+  body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+         font-family: system-ui, sans-serif; background: Canvas; color: CanvasText; }
+  main { text-align: center; padding: 24px; max-width: 320px; }
+  svg { display: block; margin: 0 auto; }
+  h1 { font-size: 18px; margin: 16px 0 8px; }
+  p { margin: 0 0 20px; color: GrayText; font-size: 14px; line-height: 1.5; }
+  button { font: inherit; padding: 8px 20px; border-radius: 8px; border: 1px solid GrayText;
+           background: Canvas; color: CanvasText; cursor: pointer; }
+</style>
+</head>
+<body>
+<main>
+  <!-- logo 直接内联（照抄 app/icon.svg）：断网时 <img> 拿不到图 -->
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="72" height="72" aria-hidden="true">
+    <style>
+      .tile{fill:#e3f1fa}.front{fill:#0f2a4a}.snow{fill:#9fd3f2}.peak{fill:#ffffff}
+      @media (prefers-color-scheme: dark){.tile{fill:#0f2a4a}.front{fill:#ffffff}.snow{fill:#1e5fa8}.peak{fill:#9fd3f2}}
+    </style>
+    <rect class="tile" width="96" height="96" rx="22"/>
+    <rect x="26" y="18" width="56" height="40" rx="6" fill="#3b8fd9"/>
+    <rect class="front" x="14" y="30" width="60" height="44" rx="6"/>
+    <rect x="20" y="36" width="10" height="7" rx="2" fill="#f2c14e"/>
+    <path class="snow" d="M20 68 L36 48 L46 58 L54 50 L68 68 Z"/>
+    <path class="peak" d="M36 48 L31 54 L35 53 L37 56 L40 53 Z"/>
+  </svg>
+  <h1>连不上服务器</h1>
+  <p>网络断了或者服务器正在重启。数据都是现查的，离线看不了，连上之后点重试。</p>
+  <button onclick="location.reload()">重试</button>
+</main>
+<script>
+  // 网回来了自己刷新，不用等人点
+  addEventListener("online", function () { location.reload(); });
+</script>
+</body>
+</html>

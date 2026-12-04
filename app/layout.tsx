@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { themeCss, parseTheme, THEME_COOKIE, TOKENS } from "@/lib/theme";
 import UpdateNotice from "./UpdateNotice";
+import ServiceWorker from "./ServiceWorker";
 import { MOBILE_BREAKPOINT } from "@/lib/adminMobile";
 
 // 从 iPhone 主屏幕打开时顶上空出多少（px），让开 iOS 26 状态栏下面那段模糊。照截图量的约 40pt
@@ -99,6 +100,8 @@ export default async function RootLayout(
         {children}
         {/* 部署了新版本时底部冒出「有新版本 · 刷新」，每一页都挂着 */}
         <UpdateNotice />
+        {/* 能「安装成应用」+ 断网时的离线页（public/sw.js） */}
+        <ServiceWorker />
       </body>
     </html>
   );

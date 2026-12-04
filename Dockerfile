@@ -30,6 +30,9 @@ ENV NODE_ENV=production \
     PORT=8080
 COPY --from=build --chown=node:node /app/.next/standalone ./
 COPY --from=build --chown=node:node /app/.next/static ./.next/static
+# public/ 也得单独拷：standalone 产物里不带它。漏了的话 icon-192/512.png、sw.js、offline.html
+# 线上全是 404（2026-12-04 查出来图标一直是 404，安卓加到主屏幕拿不到图标）
+COPY --from=build --chown=node:node /app/public ./public
 USER node
 EXPOSE 8080
 CMD ["node", "server.js"]
