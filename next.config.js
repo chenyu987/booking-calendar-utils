@@ -3,6 +3,12 @@ const path = require("path");
 
 const E2E = process.env.E2E === "1";
 
+// 这一次构建的版本号（构建开始的时间）。页面上那条「有新版本 · 刷新」靠它（app/UpdateNotice.tsx）：
+// 浏览器里的代码记着自己是哪一版，隔一阵问一下服务器 /version，对不上 = 我们又部署过了。
+// 写回 process.env 是因为构建时 Next 会在好几个子进程里各读一遍这个文件，
+// 各自 Date.now() 就成了好几个版本号；子进程继承父进程的环境变量，第一次定下来以后都用同一个
+process.env.APP_BUILD_VERSION ??= String(Date.now());
+
 const nextConfig = {
   // E2E 构建**必须**用自己的输出目录。默认的 .next 是跟 `next dev` 共用的，
   // 在开着 dev server 的目录里跑一次构建就会把它冲坏（页面全 404，得删了重启）。
@@ -14,7 +20,10 @@ const nextConfig = {
   output: "standalone",
   // E2E 构建里没有真登录（数据库是内存假库），middleware 拿 cookie 冒充管理员（lib/adminAuth.ts）。
   // 写在这儿是**构建时**定死的：正常构建这个值不存在，生产包里根本没有这条路
-  env: E2E ? { E2E_FAKE_LOGIN: "1" } : {},
+  env: {
+    NEXT_PUBLIC_APP_VERSION: process.env.APP_BUILD_VERSION,
+    ...(E2E ? { E2E_FAKE_LOGIN: "1" } : {}),
+  },
   experimental: {
     // Next.js 默认会在浏览器里缓存页面 30 秒，导致「明明存了但列表没变」。
     // 这是个后台管理工具，数据必须是最新的，所以关掉这层缓存。

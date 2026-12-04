@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { themeCss, parseTheme, THEME_COOKIE, TOKENS } from "@/lib/theme";
+import UpdateNotice from "./UpdateNotice";
 
 export const metadata = {
   title: "Epbeta",
@@ -86,6 +87,8 @@ export default async function RootLayout(
         }}
       >
         {children}
+        {/* 部署了新版本时底部冒出「有新版本 · 刷新」，每一页都挂着 */}
+        <UpdateNotice />
       </body>
     </html>
   );
