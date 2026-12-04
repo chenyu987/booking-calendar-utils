@@ -1,11 +1,23 @@
 import { cookies } from "next/headers";
-import { themeCss, parseTheme, THEME_COOKIE } from "@/lib/theme";
+import { themeCss, parseTheme, THEME_COOKIE, TOKENS } from "@/lib/theme";
 
 export const metadata = {
   title: "Epbeta",
   description: "物品匹配与订单管理",
-  // 加到 iPhone 主屏幕时图标下面写的名字。图标本身是 app/apple-icon.png（Next 按文件名自动挂）
-  appleWebApp: { title: "Epbeta" },
+  // 加到 iPhone 主屏幕时图标下面写的名字。图标本身是 app/apple-icon.png（Next 按文件名自动挂）。
+  // 从主屏幕打开时 iPhone 不带 Safari 的地址栏，顶上状态栏（时间、电量那一条）默认是半透明的，
+  // 页面内容透上去糊成一片（2026-12-04 用户说「上面是模糊掉的」）。statusBarStyle: "default"
+  // = 状态栏是实底，页面从它下面开始
+  appleWebApp: { title: "Epbeta", capable: true, statusBarStyle: "default" },
+};
+
+// 状态栏 / 浏览器顶栏的颜色跟页面底色一样（亮色白、暗色深灰），看着是一整块。
+// 跟的是系统的亮暗色：这是 <meta> 标签，读不到后台设置里选的主题
+export const viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: TOKENS.bg[0] },
+    { media: "(prefers-color-scheme: dark)", color: TOKENS.bg[1] },
+  ],
 };
 
 export default async function RootLayout(

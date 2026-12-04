@@ -10,7 +10,7 @@ export default function manifest(): MetadataRoute.Manifest {
     // 不写 start_url / display：点主屏幕图标打开的是添加时那一页，照常在浏览器里开（有地址栏、能后退）。
     // standalone 会把地址栏去掉，后台好几页没有自己的返回按钮
     background_color: "#ffffff",
-    theme_color: "#e3f1fa",
+    theme_color: "#ffffff", // 跟页面底色一样（layout.tsx 的 viewport.themeColor），状态栏不会是一条浅蓝
     icons: [
       { src: "/icon-192.png", sizes: "192x192", type: "image/png" },
       { src: "/icon-512.png", sizes: "512x512", type: "image/png" },
