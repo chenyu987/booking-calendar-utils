@@ -1,6 +1,5 @@
 import { cookies } from "next/headers";
 import Link from "next/link";
-import BackToHome from "@/components/BackToHome";
 import ResizableNav from "./ResizableNav";
 import EnvBanner from "./EnvBanner";
 import { parseNavWidth } from "@/lib/navWidth";
@@ -40,19 +39,6 @@ export default async function AdminLayout(
       <style dangerouslySetInnerHTML={{ __html: ADMIN_MOBILE_CSS }} />
       <ResizableNav initialWidth={initialWidth}>
         <EnvBanner />
-        <BackToHome />
-        <div
-          style={{
-            fontWeight: 500,
-            marginBottom: 12,
-            fontSize: 14,
-            paddingTop: 8,
-            borderTop: "1px solid var(--border)",
-            whiteSpace: "nowrap",
-          }}
-        >
-          Admin 后台
-        </div>
         {navItems.map((item) => (
           <div key={item.href} style={{ marginBottom: 8, whiteSpace: "nowrap" }}>
             <Link

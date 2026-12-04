@@ -137,6 +137,23 @@ export const TOKENS: Record<string, [string, string]> = {
   /** Beta 地点的单子的边框（不分管理员，压过上面那几个），见 lib/orderFrame.ts 的 frameColor。
    *  比管理员那几个饱和：满屏 Alpha 单里要一眼挑出 Beta 的。青色避开了蓝（选中）和 admin-2 的灰绿 */
   "beta": ["#14a7c0", "#33b9cf"],
+  // —— Epbeta logo（app/EpbetaLogo.tsx）——
+  // 亮色 = B2（没有底板，蓝资源叠深蓝资源）；暗色 = B3（深蓝底板 + 白资源）。2026-12-04 用户定的：
+  // 几套配色都留着，按亮暗色切。浏览器标签图标 app/icon.svg 是独立文件、读不到这些变量，
+  // 在那边用 prefers-color-scheme 另写了一份（亮色是 B1：浅蓝底板）
+  "brand-tile": ["transparent", "#0f2a4a"],
+  "brand-card": ["#0f2a4a", "#ffffff"],
+  "brand-card-back": ["#3b8fd9", "#3b8fd9"],
+  "brand-snow": ["#9fd3f2", "#1e5fa8"],
+  "brand-peak": ["#ffffff", "#9fd3f2"],
+  "brand-chip": ["#f2c14e", "#f2c14e"],
+  /** 字标里的 kon / i。芯片那个黄在白底上太淡，亮色下压深一点 */
+  "brand-kon": ["#3b8fd9", "#5aa7ea"],
+  "brand-chip-text": ["#e0a526", "#f2c14e"],
+  /** 两套图形：没底板的（B2，资源放大到撑满）和带底板的（B1/B3 原尺寸，卡在底板里占得满）。
+   *  不是颜色，但得跟底板一起切，所以放这儿 */
+  "brand-flat": ["inline", "none"],
+  "brand-tiled": ["none", "inline"],
   "notice-bg": ["#fdf3e3", "#2e2617"],
   "notice-border": ["#e9c893", "#5a482a"],
   "danger-soft-bg": ["#fff4e5", "#332a1a"],

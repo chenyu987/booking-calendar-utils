@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96">
+  <!-- 亮色 = B1（浅蓝底板），暗色 = B3（深蓝底板 + 白资源）。跟着浏览器 / 系统的亮暗色走。
+       图形跟 app/EpbetaLogo.tsx 里带底板的那一套是同一张，改了两边一起改 -->
+  <style>
+    .tile{fill:#e3f1fa}.front{fill:#0f2a4a}.snow{fill:#9fd3f2}.peak{fill:#ffffff}
+    @media (prefers-color-scheme: dark){.tile{fill:#0f2a4a}.front{fill:#ffffff}.snow{fill:#1e5fa8}.peak{fill:#9fd3f2}}
+  </style>
+  <rect class="tile" width="96" height="96" rx="22"/>
+  <rect x="26" y="18" width="56" height="40" rx="6" fill="#3b8fd9"/>
+  <rect class="front" x="14" y="30" width="60" height="44" rx="6"/>
+  <rect x="20" y="36" width="10" height="7" rx="2" fill="#f2c14e"/>
+  <path class="snow" d="M20 68 L36 48 L46 58 L54 50 L68 68 Z"/>
+  <path class="peak" d="M36 48 L31 54 L35 53 L37 56 L40 53 Z"/>
+</svg>

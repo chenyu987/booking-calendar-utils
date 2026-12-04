@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { PUBLIC_LINKS } from "@/lib/publicLinks";
+import { EpbetaLogo } from "./EpbetaLogo";
 
 const adminLinks = [
   { href: "/admin/overview", label: "排期总览", desc: "日历式看全部订单和资源" },
@@ -15,10 +16,9 @@ const adminLinks = [
 export default function HomePage() {
   return (
     <main style={{ padding: 32, maxWidth: 860, margin: "0 auto" }}>
-      <h1 style={{ fontSize: 22, marginBottom: 4 }}>Beta / Alpha 租借平台</h1>
-      <p style={{ color: "var(--text-muted)", fontSize: 14, marginTop: 0 }}>
-        物品匹配与订单管理
-      </p>
+      <h1 style={{ fontSize: 22, marginBottom: 4 }}>
+        <EpbetaLogo fontSize={22} />
+      </h1>
 
       <Section title="Admin 后台" links={adminLinks} />
       <Section title="对外页面" links={[...PUBLIC_LINKS]} />

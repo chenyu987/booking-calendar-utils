@@ -3,6 +3,7 @@ import { createSupabaseServerClient } from "@/lib/supabaseServer";
 import { adminIdFromClaims, safeAdminNext } from "@/lib/adminAuth";
 import { adminLogin } from "@/lib/adminLogin";
 import BackToHome from "@/components/BackToHome";
+import { EpbetaLogo } from "../../EpbetaLogo";
 
 export const dynamic = "force-dynamic";
 
@@ -49,6 +50,9 @@ export default async function AdminLoginPage(
   return (
     <main style={{ padding: 24, maxWidth: 420, margin: "0 auto" }}>
       <BackToHome />
+      <div style={{ marginTop: 16 }}>
+        <EpbetaLogo fontSize={18} />
+      </div>
       <h1 style={{ fontSize: 20 }}>管理员登录</h1>
 
       {searchParams.error && (

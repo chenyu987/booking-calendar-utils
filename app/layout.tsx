@@ -2,8 +2,8 @@ import { cookies } from "next/headers";
 import { themeCss, parseTheme, THEME_COOKIE } from "@/lib/theme";
 
 export const metadata = {
-  title: "Beta/Alpha 租借管理后台",
-  description: "订单管理 MVP",
+  title: "Epbeta",
+  description: "物品匹配与订单管理",
 };
 
 export default async function RootLayout(
