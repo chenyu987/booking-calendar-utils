@@ -4,6 +4,8 @@ import { themeCss, parseTheme, THEME_COOKIE } from "@/lib/theme";
 export const metadata = {
   title: "Epbeta",
   description: "物品匹配与订单管理",
+  // 加到 iPhone 主屏幕时图标下面写的名字。图标本身是 app/apple-icon.png（Next 按文件名自动挂）
+  appleWebApp: { title: "Epbeta" },
 };
 
 export default async function RootLayout(
