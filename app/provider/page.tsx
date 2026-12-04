@@ -299,7 +299,7 @@ export default async function ProviderHomePage(
                 ? `${(myMatches ?? []).length} 条`
                 : "还没提过"
           }
-          badgeColor={openMatches.length > 0 ? "var(--st-pickup-text)" : undefined}
+          badgeColor={openMatches.length > 0 ? "var(--await-text)" : undefined}
           // 刚提完就展开，让人看见它确实落进去了
           open={Boolean(searchParams.proposed)}
         >

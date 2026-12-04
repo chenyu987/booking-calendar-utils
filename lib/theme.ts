@@ -51,12 +51,15 @@ export const TOKENS: Record<string, [string, string]> = {
   "st-created-bg": ["#f6f6f7", "#20232c"],
   "st-created-border": ["#d0d0d0", "#3d4350"],
   "st-created-text": ["#444444", "#a9aeba"],
-  "st-assigned-bg": ["#e3f0fb", "#1b2b3d"],
-  "st-assigned-border": ["#a9cdeb", "#2f4a68"],
-  "st-assigned-text": ["#1c4e78", "#8ab8e6"],
-  "st-pickup-bg": ["#fdf0dc", "#33291a"],
-  "st-pickup-border": ["#e9c68a", "#5a462a"],
-  "st-pickup-text": ["#7a5312", "#e0b169"],
+  // 已分配：偏暗的玫瑰粉；待取资源：浅蓝（2026-12-04 用户定的，两个对调过 ——
+  // 原来已分配是浅蓝、待取资源是奶油金，待取资源跟未确认的橙挨得太近）。
+  // 粉压暗一档，不要那种亮粉
+  "st-assigned-bg": ["#f3dbe6", "#33202a"],
+  "st-assigned-border": ["#cf8fae", "#6e3a54"],
+  "st-assigned-text": ["#8a2c58", "#e8a3c4"],
+  "st-pickup-bg": ["#e3f0fb", "#1b2b3d"],
+  "st-pickup-border": ["#a9cdeb", "#2f4a68"],
+  "st-pickup-text": ["#1c4e78", "#8ab8e6"],
   "st-payment-bg": ["#efe7f5", "#282132"],
   "st-payment-border": ["#c9b0dc", "#4a3d5e"],
   "st-payment-text": ["#5a3878", "#c0aef2"],
@@ -83,6 +86,17 @@ export const TOKENS: Record<string, [string, string]> = {
   "st-needrefund-border": ["#eab3aa", "#5c3733"],
   "st-needrefund-text": ["#8a2f21", "#f0928a"],
 
+  // —— 物主日历上「已排出去」的块：蓝。原来借的是已分配那一组，已分配改粉之后单拎出来 ——
+  "booked-bg": ["#e3f0fb", "#1b2b3d"],
+  "booked-border": ["#a9cdeb", "#2f4a68"],
+  "booked-text": ["#1c4e78", "#8ab8e6"],
+
+  // —— 物主那边「在等着」（已提意向、等管理员确认）——
+  // 原来借的是待取资源那一组琥珀色，待取资源改粉之后单拎出来，物主页的样子不变
+  "await-bg": ["#fdf0dc", "#33291a"],
+  "await-border": ["#e9c68a", "#5a462a"],
+  "await-text": ["#7a5312", "#e0b169"],
+
   // —— 日历上的底色 ——
   "weekend-bg": ["#fdefdb", "#2f2718"],
   "peak-bg": ["#e9e0fb", "#2b2440"],
@@ -98,19 +112,22 @@ export const TOKENS: Record<string, [string, string]> = {
   // 按管理员加入的先后轮着取。**避开了已经有含义的颜色**：蓝（选中 / 链接）、
   // 琥珀（--prev-use「上一单在这儿」）、紫（peak 日）、红（冲突 / 危险），
   // 以及订单状态底色那几个色系 —— 边框跟它们撞了就读不出是哪个意思
-  // 颜色压过饱和度、往底色那边靠（2026-10-08：原来的洋红太扎眼），只要看得出「这块不一样」就够
-  "admin-1": ["#d48aaf", "#a9708f"],
+  // 颜色压过饱和度、往底色那边靠（2026-10-08：原来的洋红太扎眼），只要看得出「这块不一样」就够。
+  // admin-1（现在就是 Admin1）2026-12-04 从豆沙粉改成金棕：已分配改成了玫瑰粉，粉边框在已分配的单上
+  // 就认不出来了。金棕压得比 --prev-use 的琥珀暗、比周末底色深，不跟它们混。
+  // admin-3 原来是茶褐，跟新的金棕太近，换成橄榄绿（还没有第三个管理员，没人受影响）
+  "admin-1": ["#b08a3e", "#a4823f"],
   "admin-2": ["#6fb0a6", "#4e8f86"],
-  "admin-3": ["#c4a07a", "#9a7b5a"],
+  "admin-3": ["#9aa05a", "#7d8248"],
   "admin-4": ["#8d97a8", "#7a8496"],
   // 同一个色系的浅底 + 深字，给「谁的客人」那个小标签用（lib/orderFrame.ts 的 adminTagColors）。
   // 底色压得很浅（标签挤在表格里，深了一列全是色块），字往深里压，保证认得出字
-  "admin-1-tint": ["#fbeaf2", "#3a2531"],
-  "admin-1-ink": ["#a8456f", "#e3a6c2"],
+  "admin-1-tint": ["#f6eedb", "#30281a"],
+  "admin-1-ink": ["#7d5e1c", "#dcbc7c"],
   "admin-2-tint": ["#e6f3f1", "#1f3230"],
   "admin-2-ink": ["#3b7a71", "#8fcbc2"],
-  "admin-3-tint": ["#f6eee4", "#33291f"],
-  "admin-3-ink": ["#86613a", "#d4b48f"],
+  "admin-3-tint": ["#f1f2e2", "#2a2c1c"],
+  "admin-3-ink": ["#5f6427", "#c4c98d"],
   "admin-4-tint": ["#eceef2", "#272b33"],
   "admin-4-ink": ["#55607a", "#aab3c4"],
   /** Beta 地点的单子的边框（不分管理员，压过上面那几个），见 lib/orderFrame.ts 的 frameColor。

@@ -233,7 +233,7 @@ export default function DemandBoard({
                     )}
                   </span>
                   {c.proposed ? (
-                    <span style={{ fontSize: 12, color: "var(--st-pickup-text)", flexShrink: 0 }}>
+                    <span style={{ fontSize: 12, color: "var(--await-text)", flexShrink: 0 }}>
                       已提意向
                     </span>
                   ) : (
@@ -493,9 +493,9 @@ const blockTitleStyle: React.CSSProperties = { ...blockLineStyle, fontWeight: 50
 const blockSubStyle: React.CSSProperties = { ...blockLineStyle, opacity: 0.85 };
 
 const bookedStyle: React.CSSProperties = {
-  background: "var(--st-assigned-bg)",
-  border: "1px solid var(--st-assigned-border)",
-  color: "var(--st-assigned-text)",
+  background: "var(--booked-bg)",
+  border: "1px solid var(--booked-border)",
+  color: "var(--booked-text)",
 };
 /**
  * **能接的单子画成实心的绿块**，不再是虚线框。原来一片灰虚线，看着像占位符，
@@ -519,9 +519,9 @@ const previewStyle: React.CSSProperties = {
   cursor: "default",
 };
 const proposedStyle: React.CSSProperties = {
-  background: "var(--st-pickup-bg)",
-  border: "1px solid var(--st-pickup-border)",
-  color: "var(--st-pickup-text)",
+  background: "var(--await-bg)",
+  border: "1px solid var(--await-border)",
+  color: "var(--await-text)",
 };
 const listStyle: React.CSSProperties = {
   listStyle: "none",

@@ -237,7 +237,7 @@ export function ProposeOneCard({
   const [error, setError] = useState("");
 
   if (done) {
-    return <span style={{ fontSize: 12, color: "var(--st-pickup-text)", flexShrink: 0 }}>已提意向</span>;
+    return <span style={{ fontSize: 12, color: "var(--await-text)", flexShrink: 0 }}>已提意向</span>;
   }
 
   async function submit() {

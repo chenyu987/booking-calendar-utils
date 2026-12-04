@@ -16,7 +16,7 @@ const DISPLAY: Record<MatchStatus, Display> = {
   proposed: {
     label: "等确认",
     hint: "管理员还没看，等着就行",
-    color: "var(--st-pickup-text)",
+    color: "var(--await-text)",
   },
   allowed: {
     label: "已放行",

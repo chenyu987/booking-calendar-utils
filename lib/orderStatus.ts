@@ -2,7 +2,7 @@
 export const STATUS_COLORS: Record<string, { bg: string; border: string; text: string }> =
   {
     created: { bg: "var(--st-created-bg)", border: "var(--st-created-border)", text: "var(--text-muted)" },
-    itemAssigned: { bg: "var(--st-assigned-bg)", border: "var(--st-assigned-border)", text: "var(--link)" },
+    itemAssigned: { bg: "var(--st-assigned-bg)", border: "var(--st-assigned-border)", text: "var(--st-assigned-text)" },
     pendingPickUp: { bg: "var(--st-pickup-bg)", border: "var(--st-pickup-border)", text: "var(--st-pickup-text)" },
     pendingPayment: { bg: "var(--st-payment-bg)", border: "var(--st-payment-border)", text: "var(--st-payment-text)" },
     complete: { bg: "var(--st-complete-bg)", border: "var(--st-complete-border)", text: "var(--ok)" },
