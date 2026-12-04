@@ -34,7 +34,8 @@ export default async function AdminLayout(
   const theme = parseTheme(jar.get(THEME_COOKIE)?.value);
 
   return (
-    <div className="admin-shell" style={{ display: "flex", minHeight: "100vh" }}>
+    <div className="admin-shell" style={{ display: "flex", minHeight: "100vh", position: "relative" }}>
+      {/* position:relative —— 侧栏收起时标题左边那个 logo（ResizableNav）挂在这上面，跟着页面滚 */}
       {/* 手机窄屏的布局规则（抽屉导航）。必须走 dangerouslySetInnerHTML，见 CLAUDE.md */}
       <style dangerouslySetInnerHTML={{ __html: ADMIN_MOBILE_CSS }} />
       <ResizableNav initialWidth={initialWidth}>

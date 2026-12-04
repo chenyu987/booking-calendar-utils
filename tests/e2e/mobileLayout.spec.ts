@@ -296,14 +296,15 @@ test.describe("手机窄屏", () => {
     });
   }
 
-  test("点 ☰ 滑出导航，点链接换页后自己收起，点遮罩也能收", async ({ page }) => {
+  test("点 logo 滑出整屏导航，点链接换页后自己收起，点 ✕ 也能收", async ({ page }) => {
     await goto(page, "/admin/orders");
     const nav = page.locator(".admin-nav");
     await page.getByRole("button", { name: "打开导航" }).click();
     await expect(nav).toBeVisible();
     // 滑出来有 0.2s 动画，等它停在屏幕左边
     await expect.poll(async () => Math.round((await nav.boundingBox())!.x)).toBe(0);
-    expect((await nav.boundingBox())!.width).toBeLessThanOrEqual(260);
+    // 铺满整屏（2026-12-04 用户定的）
+    expect(Math.round((await nav.boundingBox())!.width)).toBe(page.viewportSize()!.width);
 
     await nav.getByRole("link", { name: "Customer" }).click();
     await page.waitForURL(/\/admin\/customers/);
@@ -311,7 +312,8 @@ test.describe("手机窄屏", () => {
 
     await page.getByRole("button", { name: "打开导航" }).click();
     await expect(nav).toBeVisible();
-    await page.locator(".admin-nav-backdrop").click({ position: { x: 370, y: 400 } });
+    // 铺满之后遮罩点不到了，靠右上角的 ✕
+    await page.getByRole("button", { name: "关闭导航" }).click();
     await expect(nav).toBeHidden();
   });
 });

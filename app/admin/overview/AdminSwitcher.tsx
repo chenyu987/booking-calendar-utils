@@ -27,8 +27,10 @@ export default function AdminSwitcher({ admins, currentId }: { admins: Admin[]; 
       }}
       title="切到谁，新建的单子就记成谁的客人。每台电脑各记各的"
     >
-      当前身份
+      {/* 原来下拉前面写着「当前身份」四个字，2026-12-04 用户让去掉（标题那一行太挤）。
+          名字挪到 aria-label 上：读屏和测试（getByLabel("当前身份")）还认得它；鼠标停上去有 title 说明 */}
       <select
+        aria-label="当前身份"
         value={currentId ?? ""}
         onChange={(e) => {
           document.cookie = `${ADMIN_COOKIE}=${e.target.value}; path=/; max-age=31536000`;

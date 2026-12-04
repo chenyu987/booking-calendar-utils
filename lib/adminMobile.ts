@@ -3,7 +3,7 @@
 // 桌面是「侧边栏 | 内容」横排，侧边栏是鼠标拖宽度的。手机上
 // 侧边栏就把 400px 宽的屏幕吃掉一大半，内容被挤成一个字一列，而且手指拖不动那根条。
 // 所以窄屏下：
-//   · 侧边栏变成左边滑出来的抽屉，☰ 浮在页面标题左边（开关状态在 ResizableNav）。
+//   · 侧边栏变成左边滑出来的抽屉，开关浮在页面标题左边（原来是 ☰，2026-12-04 换成了 logo 图标；开关状态在 ResizableNav）。
 //     原来顶上单独一条「☰ Admin 后台」顶栏，占一行又没内容，2026-12-02 用户让去掉：
 //     ☰ 绝对定位在内容区左上角，跟标题同一行，每页的 h1 往右让出位置
 //   · 排期总览日历右边那根改每行几天的竖条藏掉（手指拖不动）
@@ -11,7 +11,8 @@
 //
 // 只有 CSS、只在 @media 里：桌面上一条规则都不命中，样子一点不变。
 // 抽屉宽度要压过 ResizableNav 内联的 width（来自 cookie），所以带 !important。
-// 宽度跟着内容走（max-content）：原来写死 240，菜单最长一项才一百五十来宽，右边空一大截（2026-12-01 用户说太宽）
+// 抽屉铺满整屏（2026-12-04 用户定的）。之前是跟着内容走的窄条（max-content，2026-12-01 嫌写死 240 太宽改的），
+// 铺满以后点不到外面的遮罩了，所以抽屉右上角有个 ✕（.nav-drawer-close，ResizableNav）。字号放大一档，手指好点
 export const MOBILE_BREAKPOINT = 768;
 
 // 拼成数组再 join，不用 `模板串` + "..." 连加：Next 的编译器把那种写法常量折叠时
@@ -22,10 +23,15 @@ export const ADMIN_MOBILE_CSS = [
   // top:10 / left:10 = .admin-main 的内边距，高 28 = 标题（20px 字）那一行的高：跟标题同一行、上下居中
   ".admin-topbar{display:flex!important;align-items:center;position:absolute;top:10px;left:10px;height:28px;z-index:900}",
   ".admin-main h1{margin-left:40px!important;line-height:28px}",
-  ".admin-nav{position:fixed;top:0;left:0;bottom:0;z-index:1001;width:max-content!important;min-width:150px;max-width:80vw;" +
+  ".admin-nav{position:fixed;top:0;left:0;bottom:0;z-index:1001;right:0;width:auto!important;min-width:0;max-width:none;" +
     "overflow-y:auto!important;background:var(--bg);border-right:1px solid var(--border);" +
     "transform:translateX(-100%);transition:transform .2s ease;visibility:hidden}",
   ".admin-nav[data-open]{transform:none;visibility:visible}",
+  ".nav-drawer-close{display:flex!important}",
+  ".admin-nav a,.admin-nav button{font-size:19px!important}",
+  // 顶上的 Epbeta 跟着放大，不然比菜单字还小（logo 字号写在内联样式里，用 zoom 整体放大）
+  ".nav-brand{zoom:1.3}",
+  ".admin-nav > div > div:not(:first-of-type){margin-bottom:16px!important}",
   ".admin-nav-backdrop[data-open]{display:block!important;position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.35)}",
   ".admin-nav-handle,.band-days-handle{display:none!important}",
   ".admin-main{overflow-x:auto}",
