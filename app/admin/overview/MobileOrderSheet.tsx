@@ -26,6 +26,7 @@ import { sortChronologically, toBookingRuns, type Booking } from "@/lib/booking"
 // 能干的事（2026-12-01 用户定的手机上要干的）：
 //   · 改状态 / 金额 / 备注 —— 点「保存」才写（手机上没有「点别处 = 退出编辑 = 存」那一套，
 //     手指一滑就算点别处，太容易误存）。写库走桌面分配态同一条路（save-field），只发改了的字段
+//     存上了就关掉面板回列表（2026-12-03），存不上面板留着、写出原因
 //   · 分配 / 撤销分配 —— 走桌面同一条路（assign），校验全在服务端（lib/assignable.ts），
 //     这边候选只是「点得到」（lib/assignPanel.ts 的 nameCandidates，桌面浮动条打名字分配用的同一份）
 // 存完只拉这一单合进来（liveData.ts 的 refetchOrRefresh），面板上的值跟着模型变，不整页重画。
@@ -102,6 +103,7 @@ export default function MobileOrderSheet({
           dayPrices={dayPrices}
           today={today}
           onSaved={() => refetchOrRefresh({ orders: [orderId], notes: [orderId] }, () => router.refresh())}
+          onClose={onClose}
         />
         <AssignSection o={o} cards={cards} editor={editor} model={model} today={today} />
       </div>
@@ -170,6 +172,7 @@ function EditForm({
   dayPrices,
   today,
   onSaved,
+  onClose,
 }: {
   o: any;
   note: string;
@@ -180,6 +183,8 @@ function EditForm({
   dayPrices: DayPrices;
   today: string;
   onSaved: () => Promise<boolean>;
+  /** 存上了就关掉面板回列表 */
+  onClose: () => void;
 }) {
   // 这单算谁的：没写的算主要管理员的（lib/orderFrame.ts，跟色块边框、筛选同一个口径）
   const origAdminId = effectiveAdminId(o.admin_id, primaryAdminId) ?? "";
@@ -200,7 +205,6 @@ function EditForm({
   const [female, setFemale] = useState(origFemale);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const [savedFlash, setSavedFlash] = useState(false);
 
   // 总价没手改过：天数 / 人数一变，框里当场显示新算出来的，存的时候明确带上（不再交给服务端悄悄算）。
   //   · 原来有总价 → 按比例（每人每天的价不变），跟服务端 rescaleAmount 同一份
@@ -275,7 +279,9 @@ function EditForm({
       }
       if (Object.keys(changes).length > 0) await post("/admin/overview/save-field", { order_id: o.id, ...changes });
       await onSaved();
-      setSavedFlash(true);
+      // 存上了就关面板回列表（2026-12-03 用户要的：点了保存就是改完了，不用再停在这儿）。
+      // 存不上走下面的 catch，面板留着、打的字留着、写出原因
+      onClose();
     } catch (e: any) {
       setError(e.message ?? "保存失败");
       // 日期改了一半（多段的单前面几段存上了）也要拉一次，界面跟库对上
@@ -403,7 +409,7 @@ function EditForm({
         disabled={!dirty || saving || amountBad || datesBad}
         style={{ ...primaryBtn, opacity: !dirty || saving || amountBad || datesBad ? 0.4 : 1 }}
       >
-        {saving ? "保存中…" : dirty ? "保存" : savedFlash ? "✓ 已保存" : "保存"}
+        {saving ? "保存中…" : "保存"}
       </button>
     </div>
   );
@@ -656,7 +662,8 @@ function AssignSection({
 }
 
 // 持有人那两行，跟电脑版资源清单一个排法（2026-12-01 用户要的）：
-//   ♂ 名字 生日            ← 只写生日不写年龄（两个都写是同一份信息写两遍）；没填要说出来
+//   名字 生日              ← 只写生日不写年龄（两个都写是同一份信息写两遍）；没填要说出来。
+//                            名字前不放 ♂♀（2026-12-03 用户说丑，看名字就知道男女）
 //   11/25 locaj · 11/28 locaj  ← 这个资源排过哪些日子、去的哪个地点（lib/booking.ts，电脑版同一份），
 //                            过去的淡一点；横着滑，默认停在最右边 = 最近那次
 function HolderLines({ s, bookings, today }: { s: any; bookings: Booking[]; today: string }) {
@@ -665,7 +672,6 @@ function HolderLines({ s, bookings, today }: { s: any; bookings: Booking[]; toda
     <div style={{ minWidth: 0, flex: 1 }}>
       <div style={{ display: "flex", alignItems: "baseline", gap: 6, minWidth: 0, whiteSpace: "nowrap" }}>
         <span style={{ fontSize: 15, overflow: "hidden", textOverflow: "ellipsis" }}>
-          {s.holder_gender === "male" ? "♂ " : s.holder_gender === "female" ? "♀ " : ""}
           {s.holder_name}
         </span>
         <span style={{ fontSize: 12, color: "var(--text-muted)", flexShrink: 0 }}>

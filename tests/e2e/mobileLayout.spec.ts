@@ -156,7 +156,9 @@ test.describe("手机窄屏", () => {
     await expect(sheet.locator('[data-m-assigned="sara lee"]')).toBeVisible();
     // 缺一张男资源：jordan 是候选；女资源配齐了，女资源不该出现
     await expect(sheet.locator('[data-m-candidate="jordan doe"]')).toBeVisible();
-    await expect(sheet.locator("[data-m-candidate]").filter({ hasText: "♀" })).toHaveCount(0);
+    await expect(sheet.locator('[data-m-candidate="sara lee"]')).toHaveCount(0);
+    // 名字前面不放 ♂♀（2026-12-03 用户说丑，看名字就知道）
+    await expect(sheet).not.toContainText(/[♂♀]/);
     // 跟电脑版资源清单一样：名字旁边是生日，底下一行是这个资源去过哪些地点（jordan 之前那单去的 locbn）
     const jordan = sheet.locator('[data-m-candidate="jordan doe"]');
     await expect(jordan).toContainText("1995-10-10");
@@ -210,9 +212,7 @@ test.describe("手机窄屏", () => {
     await sheet.getByLabel("状态").selectOption("pendingPayment");
     await sheet.locator('input[inputmode="decimal"]').fill("99");
     await sheet.getByRole("button", { name: "保存" }).click();
-    // 存完（没有没存的改动了）按钮变灰，再关
-    await expect(sheet.getByRole("button", { name: /保存|已保存/ })).toBeDisabled();
-    await page.mouse.click(195, 30);
+    // 存上了面板自己关掉、回到列表（2026-12-03 起）
     await expect(sheet).toHaveCount(0);
     // 列表上的资源片是新值（只拉这一单合进来，不整页刷新）
     const card = page.locator("[data-m-order]").filter({ hasText: "手机新客" });
@@ -226,8 +226,7 @@ test.describe("手机窄屏", () => {
     await pickDate(page, sheet2.getByLabel("结束"), orderDay(17));
     await sheet2.getByLabel("男", { exact: true }).fill("2");
     await sheet2.getByRole("button", { name: "保存" }).click();
-    await expect(sheet2.getByRole("button", { name: /保存|已保存/ })).toBeDisabled();
-    await page.mouse.click(195, 30);
+    await expect(sheet2).toHaveCount(0);
     await expect(card).toContainText("男1/2");
     await expect(card).toContainText("第1/2天");
     await expect(card).toContainText("$396");
@@ -238,8 +237,7 @@ test.describe("手机窄屏", () => {
     await expect(sheet3.getByLabel("谁的单")).toHaveValue("admin-admin1");
     await sheet3.getByLabel("谁的单").selectOption("admin-admin2");
     await sheet3.getByRole("button", { name: "保存" }).click();
-    await expect(sheet3.getByRole("button", { name: /保存|已保存/ })).toBeDisabled();
-    await page.mouse.click(195, 30);
+    await expect(sheet3).toHaveCount(0);
     await card.click();
     const sheet4 = page.locator("[data-m-sheet]");
     await expect(sheet4.getByLabel("谁的单")).toHaveValue("admin-admin2");
@@ -276,8 +274,7 @@ test.describe("手机窄屏", () => {
     await sheet.getByLabel("男", { exact: true }).fill("1");
     await expect(sheet.getByLabel("总价")).toHaveValue("40");
     await sheet.getByRole("button", { name: "保存" }).click();
-    await expect(sheet.getByRole("button", { name: /保存|已保存/ })).toBeDisabled();
-    await page.mouse.click(195, 30);
+    await expect(sheet).toHaveCount(0);
     await expect(page.locator("[data-m-order]").filter({ hasText: "手机零人" })).toContainText("$40");
 
     await deleteOnDesktop(page, "手机零人");
