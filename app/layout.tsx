@@ -1,6 +1,10 @@
 import { cookies } from "next/headers";
 import { themeCss, parseTheme, THEME_COOKIE, TOKENS } from "@/lib/theme";
 import UpdateNotice from "./UpdateNotice";
+import { MOBILE_BREAKPOINT } from "@/lib/adminMobile";
+
+// 从 iPhone 主屏幕打开时顶上空出多少（px），让开 iOS 26 状态栏下面那段模糊。照截图量的约 40pt
+const STANDALONE_TOP = 40;
 
 export const metadata = {
   title: "Epbeta",
@@ -74,7 +78,13 @@ export default async function RootLayout(
               ".assign-card:hover .assign-card-x{opacity:1;pointer-events:auto}" +
               "input[type=date]::-webkit-calendar-picker-indicator{filter:var(--picker-filter,none)}" +
               ':root[data-theme="dark"]{--picker-filter:invert(1) opacity(.6)}' +
-              "@media (prefers-color-scheme: dark){:root:not([data-theme=\"light\"]){--picker-filter:invert(1) opacity(.6)}}",
+              "@media (prefers-color-scheme: dark){:root:not([data-theme=\"light\"]){--picker-filter:invert(1) opacity(.6)}}" +
+              // 从 iPhone 主屏幕打开（standalone）时，iOS 26 在状态栏下面再盖一段约 40pt 的淡出模糊，网站关不掉。
+              // 让开它：顶上空出 STANDALONE_TOP，标题从模糊区下面开始；往下滚时内容用过去被模糊是系统正常样子。
+              // 贴顶的东西（导航抽屉、分配浮动条这些 top-pin）跟着往下挪。浏览器里打开、Mac 上「添加到程序坞」都不命中
+              "@media (display-mode: standalone) and (max-width:" + MOBILE_BREAKPOINT + "px){body{padding-top:" + STANDALONE_TOP + "px}" +
+              ".admin-nav{padding-top:" + STANDALONE_TOP + "px!important}" +
+              ".top-pin{top:" + (STANDALONE_TOP + 8) + "px!important}}",
           }}
         />
       </head>

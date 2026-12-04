@@ -11,8 +11,9 @@
 //
 // 只有 CSS、只在 @media 里：桌面上一条规则都不命中，样子一点不变。
 // 抽屉宽度要压过 ResizableNav 内联的 width（来自 cookie），所以带 !important。
-// 抽屉铺满整屏（2026-12-04 用户定的）。之前是跟着内容走的窄条（max-content，2026-12-01 嫌写死 240 太宽改的），
-// 铺满以后点不到外面的遮罩了，所以抽屉右上角有个 ✕（.nav-drawer-close，ResizableNav）。字号放大一档，手指好点
+// 抽屉跟着内容宽（max-content，右边留 20px），右边露出压暗的页面，点那儿就收（2026-12-04 用户定的）。
+// 来回改过：写死 240 太宽 → 跟内容走（max-content）太窄 → 铺满整屏（加了右上角 ✕）用户嫌丑 → 现在这样。
+// 字号放大一档，手指好点；✕ 留着（.nav-drawer-close，ResizableNav），单手够不着右边时也能关
 export const MOBILE_BREAKPOINT = 768;
 
 // 拼成数组再 join，不用 `模板串` + "..." 连加：Next 的编译器把那种写法常量折叠时
@@ -23,11 +24,11 @@ export const ADMIN_MOBILE_CSS = [
   // top:10 / left:10 = .admin-main 的内边距，高 28 = 标题（20px 字）那一行的高：跟标题同一行、上下居中
   ".admin-topbar{display:flex!important;align-items:center;position:absolute;top:10px;left:10px;height:28px;z-index:900}",
   ".admin-main h1{margin-left:40px!important;line-height:28px}",
-  ".admin-nav{position:fixed;top:0;left:0;bottom:0;z-index:1001;right:0;width:auto!important;min-width:0;max-width:none;" +
-    "overflow-y:auto!important;background:var(--bg);border-right:1px solid var(--border);" +
+  ".admin-nav{position:fixed;top:0;left:0;bottom:0;z-index:1001;width:max-content!important;min-width:0;max-width:80vw;padding-right:20px!important;" +
+    "overflow-y:auto!important;background:var(--bg);border-right:1px solid var(--border);box-shadow:4px 0 24px rgba(0,0,0,.18);" +
     "transform:translateX(-100%);transition:transform .2s ease;visibility:hidden}",
   ".admin-nav[data-open]{transform:none;visibility:visible}",
-  ".nav-drawer-close{display:flex!important}",
+  ".nav-drawer-close{display:flex!important;margin-left:16px}",
   ".admin-nav a,.admin-nav button{font-size:19px!important}",
   // 顶上的 Epbeta 跟着放大，不然比菜单字还小（logo 字号写在内联样式里，用 zoom 整体放大）
   ".nav-brand{zoom:1.3}",

@@ -296,15 +296,17 @@ test.describe("手机窄屏", () => {
     });
   }
 
-  test("点 logo 滑出整屏导航，点链接换页后自己收起，点 ✕ 也能收", async ({ page }) => {
+  test("点 logo 滑出导航（占屏幕一部分），点链接换页后自己收起，点右边压暗的页面或 ✕ 也能收", async ({ page }) => {
     await goto(page, "/admin/orders");
     const nav = page.locator(".admin-nav");
     await page.getByRole("button", { name: "打开导航" }).click();
     await expect(nav).toBeVisible();
     // 滑出来有 0.2s 动画，等它停在屏幕左边
     await expect.poll(async () => Math.round((await nav.boundingBox())!.x)).toBe(0);
-    // 铺满整屏（2026-12-04 用户定的）
-    expect(Math.round((await nav.boundingBox())!.width)).toBe(page.viewportSize()!.width);
+    // 跟着内容宽，右边露出一大块页面（2026-12-04 用户定的：铺满整屏不好看、78% 空白太多）
+    const w = Math.round((await nav.boundingBox())!.width);
+    expect(w).toBeGreaterThan(150);
+    expect(w).toBeLessThan(page.viewportSize()!.width * 0.65);
 
     await nav.getByRole("link", { name: "Customer" }).click();
     await page.waitForURL(/\/admin\/customers/);
@@ -312,7 +314,12 @@ test.describe("手机窄屏", () => {
 
     await page.getByRole("button", { name: "打开导航" }).click();
     await expect(nav).toBeVisible();
-    // 铺满之后遮罩点不到了，靠右上角的 ✕
+    // 点右边压暗的那块收起
+    await page.mouse.click(page.viewportSize()!.width - 20, 400);
+    await expect(nav).toBeHidden();
+
+    await page.getByRole("button", { name: "打开导航" }).click();
+    await expect(nav).toBeVisible();
     await page.getByRole("button", { name: "关闭导航" }).click();
     await expect(nav).toBeHidden();
   });
