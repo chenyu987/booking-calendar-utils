@@ -18,6 +18,7 @@ const navItems = [
   { href: "/admin/matches", label: "Match" },
   { href: "/admin/referrals", label: "Referral" },
   { href: "/admin/chat-requests", label: "Request" },
+  { href: "/admin/chat-qrcodes", label: "QR 二维码" },
   { href: "/admin/history", label: "改动记录" },
 ];
 

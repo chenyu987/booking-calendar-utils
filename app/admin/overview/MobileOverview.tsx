@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import type { OverviewModel } from "@/lib/overviewModel";
 import { displayName } from "@/lib/person";
@@ -14,6 +14,7 @@ import { isUnknownLocation } from "@/lib/locations";
 import { MOBILE_BREAKPOINT } from "@/lib/adminMobile";
 import { change, daySummary, startingOn, type DayOrder, type Tally } from "@/lib/daySummary";
 import Switch from "@/components/Switch";
+import { lockAxis, neighborDay, swipeStep } from "@/lib/swipeDay";
 import { deltaView, useLastYearSummary, type LastYearOrder } from "./lastYear";
 import MobileOrderSheet from "./MobileOrderSheet";
 import MobileNewOrderSheet from "./MobileNewOrderSheet";
@@ -101,6 +102,102 @@ export default function MobileOverview({
     next.set("day", d);
     window.history.replaceState(null, "", `${window.location.pathname}?${next}`);
   }
+
+  // 左右滑切日期（2026-12-04 用户要的，像原生 app）：左滑后一天、右滑前一天，跟点日期条走同一个 pickDay。
+  // 认手势的规矩在 lib/swipeDay.ts（只认明显的横滑，竖着滚列表不误触）。
+  // 管的是日期条下面那一块（标题、小结、单子列表）—— 日期条自己横着滑，不能抢它的。
+  // 手指拖的时候内容跟着走（命令式改 transform，抬手 / 取消 / 卸载都撤掉，见 CLAUDE.md「命令式改了 DOM」）；
+  // 切过去了新的一天从那一侧滑进来（Web Animations，放完不留内联样式）
+  // 手势认在外面那层不动的框上（swipeZoneRef），挪的是里面那层（swipeRef）：
+  // 新的一天滑进来那 200ms 里内容是偏的，认在挪的那层上的话，紧接着再滑一下会落空
+  const swipeZoneRef = useRef<HTMLDivElement>(null);
+  const swipeRef = useRef<HTMLDivElement>(null);
+  const swipeLatest = useRef({ day, timeline, pickDay });
+  swipeLatest.current = { day, timeline, pickDay };
+  /** 刚用过去的方向：下面 useLayoutEffect 换完天以后照它放进场动画 */
+  const swipedIn = useRef<-1 | 1 | null>(null);
+  useEffect(() => {
+    const zone = swipeZoneRef.current;
+    const el = swipeRef.current;
+    if (!zone || !el) return;
+    const reduce = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let start: { x: number; y: number } | null = null;
+    let axis: "x" | "y" | null = null;
+    const reset = () => {
+      el.style.transform = "";
+      start = null;
+      axis = null;
+    };
+    const onStart = (e: TouchEvent) => {
+      const t = e.touches[0];
+      // 两根手指（缩放）不管；屏幕左右边缘 20px 留给系统的「返回」手势
+      if (e.touches.length !== 1 || t.clientX < 20 || t.clientX > window.innerWidth - 20) return reset();
+      start = { x: t.clientX, y: t.clientY };
+      axis = null;
+    };
+    const onMove = (e: TouchEvent) => {
+      if (!start) return;
+      const t = e.touches[0];
+      const dx = t.clientX - start.x;
+      const dy = t.clientY - start.y;
+      if (!axis) {
+        axis = lockAxis(dx, dy);
+        // 刚定成横滑：上一次的进场动画还没放完的话先停掉，不然它压着手指拖的位置
+        if (axis === "x") for (const a of el.getAnimations()) a.cancel();
+      }
+      if (axis !== "x") return;
+      // 定了是横滑：不让页面跟着竖着滚
+      if (e.cancelable) e.preventDefault();
+      const { day, timeline } = swipeLatest.current;
+      // 到头了（没有前一天 / 后一天）只拖得动一点，像橡皮筋
+      const edge = !neighborDay(timeline, day, dx < 0 ? 1 : -1);
+      el.style.transform = `translateX(${edge ? dx * 0.25 : dx}px)`;
+    };
+    const onEnd = (e: TouchEvent) => {
+      if (!start) return;
+      const t = e.changedTouches[0];
+      const dx = t.clientX - start.x;
+      const dy = t.clientY - start.y;
+      const wasX = axis === "x";
+      reset();
+      if (!wasX) return;
+      const step = swipeStep(dx, dy);
+      const { day, timeline, pickDay } = swipeLatest.current;
+      const next = step === 0 ? null : neighborDay(timeline, day, step);
+      if (next) {
+        swipedIn.current = step === 0 ? null : step;
+        pickDay(next);
+      } else if (!reduce()) {
+        // 没切：从手指放开的地方弹回原位
+        el.animate([{ transform: `translateX(${dx}px)` }, { transform: "none" }], { duration: 160, easing: "ease-out" });
+      }
+    };
+    zone.addEventListener("touchstart", onStart, { passive: true });
+    zone.addEventListener("touchmove", onMove, { passive: false });
+    zone.addEventListener("touchend", onEnd);
+    zone.addEventListener("touchcancel", reset);
+    return () => {
+      zone.removeEventListener("touchstart", onStart);
+      zone.removeEventListener("touchmove", onMove);
+      zone.removeEventListener("touchend", onEnd);
+      zone.removeEventListener("touchcancel", reset);
+      reset();
+    };
+  }, []);
+  // 用过去的那一天从对面那一侧滑进来、淡入。layout effect：抢在浏览器画新一天之前把起点摆好，不闪一下
+  useLayoutEffect(() => {
+    const dir = swipedIn.current;
+    swipedIn.current = null;
+    const el = swipeRef.current;
+    if (!dir || !el || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    el.animate(
+      [
+        { transform: `translateX(${dir * 40}%)`, opacity: 0 },
+        { transform: "none", opacity: 1 },
+      ],
+      { duration: 200, easing: "cubic-bezier(.2,.8,.2,1)" }
+    );
+  }, [day]);
 
   // 选中的那天滚到日期条中间（首屏、点了以后都是）
   const stripRef = useRef<HTMLDivElement>(null);
@@ -241,6 +338,10 @@ export default function MobileOverview({
         })}
       </div>
 
+      {/* 日期条下面这一块左右滑切日期（上面 swipeRef 那段）。只包一层，不加样式 */}
+      {/* 外面那层 overflow-x: clip：拖着的时候内容挪出屏外，不让整页跟着多出一截能横滑（clip 不是 hidden，不破坏日期条的 sticky） */}
+      <div ref={swipeZoneRef} data-m-swipe-zone style={{ overflowX: "clip", overflowClipMargin: 6 } as React.CSSProperties}>
+      <div ref={swipeRef} data-m-swipe>
       {/* 当天小结 */}
       <div style={{ padding: "10px 2px 6px", display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
         <span style={{ fontSize: 17, fontWeight: 600 }}>
@@ -375,6 +476,8 @@ export default function MobileOverview({
             onOpen={() => setOpenId(o.id)}
           />
         ))}
+      </div>
+      </div>
       </div>
 
       {/* 建单：右下角的圆按钮（左下角是 Next 开发模式的徽标，正式站没有） */}

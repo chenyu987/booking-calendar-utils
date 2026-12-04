@@ -57,7 +57,7 @@ test.describe("手机窄屏", () => {
   // <MobileScroll> 里的宽表格、或者日历自己的滚动框 —— 那些在自己的框里横滑
   const PAGES = [
     "/admin/orders", "/admin/customers", "/admin/providers", "/admin/resources", "/admin/payments",
-    "/admin/matches", "/admin/referrals", "/admin/chat-requests", "/admin/history",
+    "/admin/matches", "/admin/referrals", "/admin/chat-requests", "/admin/chat-qrcodes", "/admin/history",
   ];
   for (const path of PAGES) {
     test(`${path}：表格之外没有东西伸出屏幕`, async ({ page }) => {
@@ -118,6 +118,50 @@ test.describe("手机窄屏", () => {
     // 卡片铺满宽度，整页不横滑
     expect((await page.locator('[data-m-order="ord-main"]').boundingBox())!.width).toBeGreaterThan(340);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  });
+
+  // 左右滑切日期（2026-12-04）：左滑后一天、右滑前一天；竖着滚列表不能误触。
+  // 走 CDP 的真触摸事件（Input.dispatchTouchEvent），跟手机上手指一样一路 touchstart → touchmove → touchend
+  test("排期总览手机版：左右滑切前后一天，竖着滑不换天", async ({ page }) => {
+    await goto(page, `/admin/overview?day=${orderDay(3)}`);
+    const list = page.locator("[data-m-swipe-zone]");
+    await list.waitFor();
+    const cdp = await page.context().newCDPSession(page);
+    async function drag(x0: number, y0: number, x1: number, y1: number) {
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: x0, y: y0 }] });
+      for (let i = 1; i <= 8; i++) {
+        const x = x0 + ((x1 - x0) * i) / 8;
+        const y = y0 + ((y1 - y0) * i) / 8;
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y }] });
+      }
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    }
+    const box = (await list.boundingBox())!;
+    const y = box.y + 60;
+    const selected = page.locator(`[data-m-day="${orderDay(3)}"]`);
+    await expect(page.locator('[data-m-order="ord-main"]')).toBeVisible();
+
+    // 竖着滑（斜着带 70px 横向，过了 50px 的线，但远不如竖向多）：日子不变
+    await drag(140, y + 160, 210, y);
+    await page.waitForTimeout(300);
+    await expect(page).toHaveURL(new RegExp(`day=${orderDay(3)}`));
+    // 横着挪得太少（30px）：也不变
+    await drag(250, y, 220, y);
+    await page.waitForTimeout(300);
+    await expect(page).toHaveURL(new RegExp(`day=${orderDay(3)}`));
+
+    // 往左滑：后一天。主角那单（两天）第二天还在
+    await drag(300, y, 120, y + 8);
+    await expect(page).toHaveURL(new RegExp(`day=${orderDay(4)}`));
+    await expect(page.locator('[data-m-order="ord-main"]')).toContainText("第2/2天");
+    // 往右滑：回到前一天
+    await drag(100, y, 300, y - 6);
+    await expect(page).toHaveURL(new RegExp(`day=${orderDay(3)}`));
+    await expect(page.locator('[data-m-order="ord-main"]')).toContainText("第1/2天");
+    await expect(selected).toBeVisible();
+    // 拖完不留内联 transform（命令式改的要撤）
+    await page.waitForTimeout(400);
+    expect(await page.locator("[data-m-swipe]").evaluate((el) => (el as HTMLElement).style.transform)).toBe("");
   });
 
   // 当天小结的去年同期（跟电脑版浮层同一份 ./lastYear.ts）：收着不显示、也不去拿；展开了才拿、才显示
