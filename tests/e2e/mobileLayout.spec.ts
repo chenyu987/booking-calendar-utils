@@ -57,7 +57,7 @@ test.describe("手机窄屏", () => {
   // <MobileScroll> 里的宽表格、或者日历自己的滚动框 —— 那些在自己的框里横滑
   const PAGES = [
     "/admin/orders", "/admin/customers", "/admin/providers", "/admin/resources", "/admin/payments",
-    "/admin/matches", "/admin/referrals", "/admin/chat-requests", "/admin/chat-qrcodes", "/admin/history",
+    "/admin/matches", "/admin/referrals", "/admin/chat-requests", "/admin/history",
   ];
   for (const path of PAGES) {
     test(`${path}：表格之外没有东西伸出屏幕`, async ({ page }) => {

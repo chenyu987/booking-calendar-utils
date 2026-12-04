@@ -285,25 +285,6 @@ create table chat_requests (
 create index chat_requests_status_created_idx on chat_requests (status, created_at desc);
 create index chat_requests_group_idx on chat_requests (group_id);
 
--- 群里的二维码（0036）：只记「有人在群里发了二维码」，二维码内容一概不读。为什么这么存见 0036_chat_qrcodes.sql
-create table chat_qrcodes (
-  id uuid primary key default gen_random_uuid(),
-  dedup_key text not null unique,
-  group_name text not null,
-  group_id uuid references chat_groups (id) on delete set null,
-  sender text,
-  sent_at text,
-  sent_time timestamptz,
-  captured_at timestamptz,
-  screenshot text,
-  crop text,
-  qr_version text,
-  status text not null default 'new' check (status in ('new', 'handled', 'ignored')),
-  admin_note text,
-  created_at timestamptz not null default now()
-);
-create index chat_qrcodes_status_created_idx on chat_qrcodes (status, created_at desc);
-
 -- 改动记录（0025）。为什么用 trigger、「谁」从哪来，见 0025_change_log.sql 的说明
 create table change_log (
   id bigint generated always as identity primary key,
@@ -402,8 +383,6 @@ create trigger log_change after insert or update or delete on chat_requests
   for each row execute function log_change();
 create trigger log_change after insert or update or delete on chat_groups
   for each row execute function log_change();
-create trigger log_change after insert or update or delete on chat_qrcodes
-  for each row execute function log_change();
 -- app_settings 只记真设置。日历从哪天开始、每行几天这些是「怎么看」，拖一下滑块写一次，
 -- 记进来全是噪音。WHEN 里 insert 不能引用 old、delete 不能引用 new，所以拆成两个
 create trigger log_change after insert or update on app_settings
@@ -471,7 +450,6 @@ alter table app_settings enable row level security;
 alter table change_log enable row level security;
 alter table chat_requests enable row level security;
 alter table chat_groups enable row level security;
-alter table chat_qrcodes enable row level security;
 
 -- 合并两个人（0032）：客户登录时另起的新人确认是老客人之后，由 Customer 管理调。
 -- 为什么写成函数、为什么不自动合，见 0032_merge_person.sql
