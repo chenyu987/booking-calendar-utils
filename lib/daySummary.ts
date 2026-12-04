@@ -19,7 +19,7 @@
 //   · 月：去年**同一个日历月**，从月初截至去年同期那天（那天已经跨进下个月就截到月底）。
 //     不能直接拿「去年同期那天所在的月」：2026-12-31 往回 364 天是 2026-01-01，那就成了拿一月比十二月
 //   · 季：去年**同一边的上一季**（25-26 A 区比 26-27 A 区），截至去年同期那天，同样不超过季末
-import { countInRange, countsTowardRevenue, monthFirstDay, sumInRange, weekBounds, type RevenueOrder } from "./revenue";
+import { countInRange, countsTowardRevenue, monthFirstDay, orderStartDay, sumInRange, weekBounds, type RevenueOrder } from "./revenue";
 import { seasonFor, seasonOf, type Season } from "./season";
 
 export type DayOrder = RevenueOrder & {
@@ -149,4 +149,11 @@ function summarize(orders: DayOrder[], w: Windows): DaySummary {
     monthToDate: tally(orders, ...w.month),
     seasonToDate: tally(orders, ...w.season),
   };
+}
+
+// 手机版「今日开始」开关（2026-12-04 用户要的）：只留**这天开始**的单 —— 日期里最早那天就是这天。
+// 前一天就开始、今天还在滑的不算；不连续的单（24、25、27）按最早那天算，跟流水归属同一把尺（orderStartDay）。
+// 取消的照留：列表本来就显示取消的单，开关只管「哪天开始」，不管状态
+export function startingOn<T extends { demand_days?: string[] | null }>(orders: T[], day: string): T[] {
+  return orders.filter((o) => orderStartDay(o) === day);
 }

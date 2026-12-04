@@ -12,7 +12,8 @@ import { statusColor, STATUS_LABELS } from "@/lib/orderStatus";
 import { effectiveAdminId, frameColor, frameInnerColor, orderFrame } from "@/lib/orderFrame";
 import { isUnknownLocation } from "@/lib/locations";
 import { MOBILE_BREAKPOINT } from "@/lib/adminMobile";
-import { change, daySummary, type DayOrder, type Tally } from "@/lib/daySummary";
+import { change, daySummary, startingOn, type DayOrder, type Tally } from "@/lib/daySummary";
+import Switch from "@/components/Switch";
 import { deltaView, useLastYearSummary, type LastYearOrder } from "./lastYear";
 import MobileOrderSheet from "./MobileOrderSheet";
 import MobileNewOrderSheet from "./MobileNewOrderSheet";
@@ -35,6 +36,8 @@ import type { Admin } from "@/lib/admins";
 // 选中哪天放地址栏 ?day=（replaceState，不回服务端），刷新 / 分享还是这天。
 
 const SUM_OPEN_KEY = "m_day_summary_open";
+// 「今日开始」开关开没开，也是这台手机自己记
+const START_ONLY_KEY = "m_start_only";
 
 // 当天小结标题那两行（今年 / 去年同期）的列：单数 | · | 金额 | 几男几女。两行用同一份，才对得齐
 const HEAD_COUNT: React.CSSProperties = { paddingRight: 4, whiteSpace: "nowrap" };
@@ -148,6 +151,23 @@ export default function MobileOverview({
     } catch {}
   }, []);
 
+  // 「今日开始」开关（2026-12-04 用户要的）：开了列表只剩这天开始的单，方便对「今天要交哪几个资源」。
+  // 只收窄下面的列表；「几单没配齐」和小结照旧按这一天所有在滑的单算 —— 那是这天的全貌，不跟着开关变。
+  // 首屏一律关着（服务端不知道 localStorage），挂上以后按这台手机记的来，跟小结展开同一个做法
+  const [startOnly, setStartOnly] = useState(false);
+  useEffect(() => {
+    try {
+      if (localStorage.getItem(START_ONLY_KEY) === "1") setStartOnly(true);
+    } catch {}
+  }, []);
+  const toggleStartOnly = useCallback((next: boolean) => {
+    setStartOnly(next);
+    try {
+      localStorage.setItem(START_ONLY_KEY, next ? "1" : "0");
+    } catch {}
+  }, []);
+  const shownOrders = useMemo(() => (startOnly ? startingOn(dayOrders, day) : dayOrders), [startOnly, dayOrders, day]);
+
   // 点开的那一单（底部详情面板）
   const [openId, setOpenId] = useState<string | null>(null);
   const closeSheet = useCallback(() => setOpenId(null), []);
@@ -222,11 +242,17 @@ export default function MobileOverview({
       </div>
 
       {/* 当天小结 */}
-      <div style={{ padding: "10px 2px 6px", display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap" }}>
+      <div style={{ padding: "10px 2px 6px", display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
         <span style={{ fontSize: 17, fontWeight: 600 }}>
           {label.date} {label.weekday}
           {day === today ? " · 今天" : ""}
         </span>
+        <Switch
+          checked={startOnly}
+          onChange={toggleStartOnly}
+          label={day === today ? "今日开始" : "当天开始"}
+          title="开了只显示这天开始的单"
+        />
         {openCount > 0 && (
           <span style={{ fontSize: 13, color: "var(--warn)", fontWeight: 500 }}>{openCount} 单没配齐</span>
         )}
@@ -332,10 +358,12 @@ export default function MobileOverview({
 
       {/* 当天的单子 */}
       <div style={{ display: "flex", flexDirection: "column", gap: 5, paddingBottom: 90 }}>
-        {dayOrders.length === 0 && (
-          <p style={{ color: "var(--text-muted)", fontSize: 14, padding: "24px 0", textAlign: "center" }}>这天没有单子</p>
+        {shownOrders.length === 0 && (
+          <p style={{ color: "var(--text-muted)", fontSize: 14, padding: "24px 0", textAlign: "center" }}>
+            {dayOrders.length > 0 ? "这天没有开始的单子" : "这天没有单子"}
+          </p>
         )}
-        {dayOrders.map((o) => (
+        {shownOrders.map((o) => (
           <OrderCard
             key={o.id}
             o={o}

@@ -6,6 +6,7 @@ import {
   lastYearSummary,
   lastYearWindows,
   sameDayLastYear,
+  startingOn,
   type DayOrder,
 } from "./daySummary";
 import { parseSeasonKey } from "./season";
@@ -129,5 +130,22 @@ describe("change", () => {
   });
   it("去年是 0：没有百分比，不除以 0", () => {
     expect(change(30, 0)).toEqual({ delta: 30, pct: null });
+  });
+});
+
+describe("startingOn（手机版「今日开始」开关）", () => {
+  const o = (id: string, days: string[]) => ({ id, demand_days: days });
+  it("只留最早那天是这天的；前一天就开始、这天还在滑的不算", () => {
+    const orders = [
+      o("starts", ["2026-12-04", "2026-12-05"]),
+      o("ongoing", ["2026-12-03", "2026-12-04"]),
+      o("later", ["2026-12-06"]),
+      // 日期没按顺序存，照样认得出哪天开始
+      o("unsorted", ["2026-12-06", "2026-12-04"]),
+    ];
+    expect(startingOn(orders, "2026-12-04").map((x) => x.id)).toEqual(["starts", "unsorted"]);
+  });
+  it("不连续的单按最早那天算：中间空出来的那天之后不算「开始」", () => {
+    expect(startingOn([o("gap", ["2026-12-24", "2026-12-25", "2026-12-27"])], "2026-12-27")).toEqual([]);
   });
 });

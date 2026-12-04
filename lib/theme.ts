@@ -40,6 +40,10 @@ export const TOKENS: Record<string, [string, string]> = {
   "ok": ["#1f5c33", "#7ed19a"],
   "warn": ["#a8620d", "#e3a961"],
   "link": ["#1c4e78", "#8ab8e6"],
+  /** 开关（components/Switch.tsx）：照 iOS 的系统绿 / 关着的浅灰，白圆钮两边都是白的 */
+  "switch-on": ["#34c759", "#30d158"],
+  "switch-off": ["#e3e3e6", "#3a3d45"],
+  "switch-knob": ["#ffffff", "#ffffff"],
   "peak": ["#5b3fa8", "#c0aef2"],
 
   // —— 订单状态（bg / border / text 三件套）——
