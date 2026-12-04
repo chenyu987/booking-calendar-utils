@@ -45,10 +45,16 @@ export type SortableResource = {
  * 每一档最后都落到名字上兜底 —— 不然同岁 / 同频率的资源每次刷新位置都不一样，
  * 眼睛要重新找一遍。
  */
+// 名字兜底**必须写死语言**。这个比较在服务端（Node，默认 en-US）和浏览器（中文系统 zh-CN）
+// 各跑一遍，不带 locale 的 localeCompare 跟着各自的默认语言走：en-US 里拉丁字母排在汉字前面，
+// zh-CN 里汉字（按拼音）排在前面。同生日的「动感斑马」和「Bill Lu」两边就排反了，
+// 资源清单 hydration 对不上（2026-12-04）。用 "zh" 跟 lib/resourceListSort.ts 一个口径。
+const NAME_COLLATOR = new Intl.Collator("zh");
+
 export function compareResources(
   sort: ResourceSort
 ): (a: SortableResource, b: SortableResource) => number {
-  const byName = (a: SortableResource, b: SortableResource) => a.name.localeCompare(b.name);
+  const byName = (a: SortableResource, b: SortableResource) => NAME_COLLATOR.compare(a.name, b.name);
 
   if (sort === "freq-desc" || sort === "freq-asc") {
     const dir = sort === "freq-desc" ? -1 : 1;

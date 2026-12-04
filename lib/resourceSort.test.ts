@@ -86,3 +86,19 @@ describe("按出借频率", () => {
       .toEqual(["没生日排五次", "有生日排一次"]);
   });
 });
+
+describe("名字兜底不跟着运行环境的默认语言走", () => {
+  // 服务端 Node 默认 en-US、浏览器是 zh-CN：不写死 locale 的话，同生日的中英文名字
+  // 两边排反，ResourcePanel hydration 报错。这里在 Node 里跑，结果必须跟 zh 的排法一致。
+  it("同生日：中文名排在英文名前面（zh 排法），升降序、频率档都一样", () => {
+    const xs = [s("Bill Lu", "1990-01-01", 2, 3), s("动感斑马", "1990-01-01", 2, 3)];
+    for (const sort of Object.keys(RESOURCE_SORTS) as ResourceSort[]) {
+      expect(order(sort, xs)).toEqual(["动感斑马", "Bill Lu"]);
+    }
+  });
+  it("跟显式 zh 的 localeCompare 结果一致", () => {
+    const names = ["Bill Lu", "动感斑马", "alice", "张三", "Zoe", "阿龙"];
+    const xs = names.map((n) => s(n, null));
+    expect(order("age-asc", xs)).toEqual([...names].sort((a, b) => a.localeCompare(b, "zh")));
+  });
+});
