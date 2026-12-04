@@ -6,7 +6,7 @@ import { formatParty } from "@/lib/party";
 import { formatHolder } from "@/lib/age";
 import Link from "next/link";
 import { assignBlockReason } from "@/lib/assignable";
-import { computeNeed, formatNeed } from "@/lib/assignment";
+import { computeNeed, formatNeed, occupiedDays } from "@/lib/assignment";
 import { DATE_INPUT_MAX, formatDayRanges } from "@/lib/dates";
 import { MATCH_SORTS, firstDay, parseMatchSort, sortMatches } from "@/lib/matchSort";
 import { isStaleMatch } from "@/lib/matchStatus";
@@ -147,7 +147,7 @@ async function updateMatchStatus(formData: FormData) {
         .single(),
       supabase
         .from("order_assignments")
-        .select("orders(demand_days)")
+        .select("orders(demand_days, status)")
         .eq("resource_id", match.resource_id)
         .neq("order_id", match.order_id),
       // 这一单已经配了哪些资源 —— 判断配多了/配重了要用
@@ -162,9 +162,8 @@ async function updateMatchStatus(formData: FormData) {
       order: ord,
       resource: sup,
       alreadyAssigned: (alreadyRows ?? []).map((r: any) => r.resources).filter(Boolean),
-      resourceBookedDays: (otherAssignments ?? []).flatMap(
-        (r: any) => r.orders?.demand_days ?? []
-      ),
+      // 取消了的单不占资源（occupiesCard）
+      resourceBookedDays: occupiedDays((otherAssignments ?? []) as any[]),
     });
     // 拦住的时候**一个字都不写**，原因原样带回列表页显示 —— admin 要的就是
     // 「为什么配不上」（哪天撞了、谁已经配齐了），崩在错误页上等于什么都没说
@@ -289,10 +288,10 @@ export default async function MatchesAdminPage(
   if (resourceIds.length > 0) {
     const { data } = await supabase
       .from("order_assignments")
-      .select("resource_id, orders(demand_days)")
+      .select("resource_id, orders(demand_days, status)")
       .in("resource_id", resourceIds);
     for (const a of data ?? []) {
-      const days = (a as any).orders?.demand_days ?? [];
+      const days = occupiedDays([a as any]);
       if (days.length === 0) continue;
       bookedByResource.set(a.resource_id, [...(bookedByResource.get(a.resource_id) ?? []), ...days]);
     }

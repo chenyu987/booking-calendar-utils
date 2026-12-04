@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { supabase } from "@/lib/supabase";
 import { daysBetween, shiftDays } from "@/lib/dates";
 import { resizeConflictReason, type Booking } from "@/lib/doubleBooking";
+import { occupiesCard } from "@/lib/assignment";
 import { coversOrder, formatValidity } from "@/lib/resourceStatus";
 
 // 按住色块拖到别的日子：整单所有日期一起平移。
@@ -40,7 +41,7 @@ export async function POST(req: NextRequest) {
   }
 
   const [{ data: ord }, { data: mine }] = await Promise.all([
-    supabase.from("orders").select("demand_days").eq("id", orderId).single(),
+    supabase.from("orders").select("demand_days, status").eq("id", orderId).single(),
     supabase
       .from("order_assignments")
       .select("resource_id, resources(holder_name, validity)")
@@ -68,10 +69,11 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  if (assigned.length > 0) {
+  // 取消了的单自己不占资源，挪到哪天都撞不上别人
+  if (assigned.length > 0 && occupiesCard(ord.status)) {
     const { data: others } = await supabase
       .from("order_assignments")
-      .select("resource_id, orders(demand_days)")
+      .select("resource_id, orders(demand_days, status)")
       .in(
         "resource_id",
         assigned.map((a) => a.resourceId)
@@ -79,6 +81,8 @@ export async function POST(req: NextRequest) {
       .neq("order_id", orderId);
     const otherBookings = new Map<string, Booking[]>();
     for (const r of (others ?? []) as any[]) {
+      // 取消了的单不占资源（occupiesCard）
+      if (!r.orders || !occupiesCard(r.orders.status)) continue;
       otherBookings.set(r.resource_id, [
         ...(otherBookings.get(r.resource_id) ?? []),
         { orderId: "", days: r.orders?.demand_days ?? [] },

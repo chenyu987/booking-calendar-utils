@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { supabase } from "@/lib/supabase";
 import { assignBlockReason } from "@/lib/assignable";
-import { computeNeed, syncedAssignmentStatus } from "@/lib/assignment";
+import { computeNeed, occupiedDays, syncedAssignmentStatus } from "@/lib/assignment";
 
 // 配一个资源 / 撤一个资源。
 //
@@ -68,7 +68,7 @@ async function addAssignment(orderId: string, resourceId: string) {
         .eq("order_id", orderId),
       supabase
         .from("order_assignments")
-        .select("orders(demand_days)")
+        .select("orders(demand_days, status)")
         .eq("resource_id", resourceId)
         .neq("order_id", orderId),
     ]);
@@ -81,9 +81,8 @@ async function addAssignment(orderId: string, resourceId: string) {
     order: ord,
     resource: sup,
     alreadyAssigned: already,
-    resourceBookedDays: (otherAssignments ?? []).flatMap(
-      (r: any) => r.orders?.demand_days ?? []
-    ),
+    // 取消了的单不占资源（occupiesCard）
+    resourceBookedDays: occupiedDays((otherAssignments ?? []) as any[]),
   });
   if (blocked) throw new Error(blocked);
 

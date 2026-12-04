@@ -98,6 +98,21 @@ describe("撞上同一个资源在别单的日子", () => {
   });
 });
 
+describe("取消了的单不占资源", () => {
+  it("挪到同一个资源在一个已取消的单上的日子：照常挪", async () => {
+    fake.db.orders.find((o: any) => o.id === "o-other")!.status = "cancelled";
+    const r = await post({ order_id: "o-move", from_day: "2026-12-12", to_day: "2026-12-19" });
+    expect(r.status).toBe(200);
+    expect(order().demand_days).toEqual(["2026-12-19", "2026-12-20", "2026-12-22"]);
+  });
+
+  it("被挪的这一单自己已经取消了：挪到哪都不拦", async () => {
+    order().status = "cancelled";
+    const r = await post({ order_id: "o-move", from_day: "2026-12-12", to_day: "2026-12-19" });
+    expect(r.status).toBe(200);
+  });
+});
+
 describe("挪出物品的有效期", () => {
   it("拦住，一天都不写", async () => {
     seed({ order_assignments: [{ id: "a1", order_id: "o-move", resource_id: "s-amy" }] });

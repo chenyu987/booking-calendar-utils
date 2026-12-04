@@ -85,6 +85,40 @@ describe("buildOverview", () => {
     expect(blockA.d.cards[0].clashTitle).toContain("客人b");
   });
 
+  it("资源的路线不算取消了的单", () => {
+    const resources = [{ id: "s1", holder_name: "E", holder_gender: "female", validity: "{(,)}", status: "active" }];
+    const m = buildOverview(
+      raw(
+        [
+          order("a", ["2026-11-26", "2026-11-27"], { location: "locam", status: "cancelled", order_assignments: [{ resource_id: "s1" }] }),
+          order("b", ["2026-12-05"], { location: "locaj", order_assignments: [{ resource_id: "s1" }] }),
+        ],
+        { resources }
+      ),
+      params()
+    );
+    expect(m.bookingsByResource.get("s1")).toEqual([{ days: ["2026-12-05"], location: "locaj" }]);
+  });
+
+  it("取消了的单不占资源：不进占用、不跟同一天的单标撞", () => {
+    const resources = [
+      { id: "s1", holder_name: "Evan Li", holder_gender: "male", item_type: "alpha", validity: "{(,)}", status: "active" },
+    ];
+    const m = buildOverview(
+      raw(
+        [
+          order("a", ["2026-12-01"], { status: "cancelled", order_assignments: [{ resource_id: "s1" }] }),
+          order("b", ["2026-12-01"], { order_assignments: [{ resource_id: "s1" }] }),
+        ],
+        { resources }
+      ),
+      params()
+    );
+    expect(m.bookedDays.get("s1")).toEqual(["2026-12-01"]);
+    const blockB = m.bands.flatMap((x) => x.blocks).find((x) => x.d.orderId === "b")!;
+    expect(blockB.d.cards[0].clashTitle).toBeFalsy();
+  });
+
   it("统计：本周订单数和流水按最早那天归属", () => {
     const m = buildOverview(
       raw([order("a", ["2026-12-01"], { amount: 120 }), order("b", ["2026-12-20"], { amount: 999 })]),

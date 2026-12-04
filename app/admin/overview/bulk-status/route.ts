@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { supabase } from "@/lib/supabase";
 import { STATUS_LABELS } from "@/lib/orderStatus";
 import { bulkSetRejection, normalizeIds } from "@/lib/bulkStatus";
+import { editClashCheck } from "@/lib/occupancy";
 
 // 一次把选中的一批订单改成同一个状态。
 //
@@ -29,6 +30,15 @@ export async function POST(req: NextRequest) {
   const rejection = bulkSetRejection(status);
   if (rejection) {
     return NextResponse.json({ error: rejection }, { status: 400 });
+  }
+
+  // 把取消了的单批量改回来：它们重新占资源，可能撞上别人那几天已经配上的（也可能互相撞）。
+  // 撞了整批不改 —— 改一半的话，哪几单改了哪几单没改得另外再说一遍
+  try {
+    const clash = await editClashCheck(ids.map((id) => ({ id, status })));
+    if (clash) return NextResponse.json({ error: clash }, { status: 400 });
+  } catch (e: any) {
+    return NextResponse.json({ error: e.message }, { status: 500 });
   }
 
   // 带 select 回来，好知道**实际**改了几单：选中集是客户端攒的，中间可能有单子

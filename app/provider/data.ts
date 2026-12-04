@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 
 import { supabase } from "@/lib/supabase";
+import { occupiedDays } from "@/lib/assignment";
 import { clampProviderBandDays, PROVIDER_BAND_DAYS_DEFAULT } from "@/lib/providerBoard";
 import { VIEW_COOKIES } from "@/lib/providerView";
 import { isIsoDate } from "@/lib/timelineStart";
@@ -25,12 +26,13 @@ export async function bookedDaysFor(
   if (resourceIds.length === 0) return map;
   let q = supabase
     .from("order_assignments")
-    .select("resource_id, order_id, orders(demand_days)")
+    .select("resource_id, order_id, orders(demand_days, status)")
     .in("resource_id", resourceIds);
   if (exceptOrderId) q = q.neq("order_id", exceptOrderId);
   const { data } = await q;
   for (const a of data ?? []) {
-    const days = (a as any).orders?.demand_days ?? [];
+    // 取消了的单不占资源（occupiesCard）
+    const days = occupiedDays([a as any]);
     if (days.length === 0) continue;
     map.set(a.resource_id, [...(map.get(a.resource_id) ?? []), ...days]);
   }

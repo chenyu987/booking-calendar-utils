@@ -37,6 +37,24 @@ export function computeNeed(order: any, assignedResources: any[]): Need {
   };
 }
 
+/**
+ * 这一单占不占它配的资源。**取消了的不占**（2026-12-04 用户定的）：配上了后来取消，
+ * 那几天资源是空的，能配给别人。唯一出处 —— 分配校验、拖日期、撞单标红、物主日历都从这儿判断。
+ *
+ * 反过来，单子从「已取消」改回来时它重新占资源，可能撞上别人那几天已经配上的 ——
+ * 那条路由 lib/occupancy.ts 的 editClashReason 拦。
+ */
+export function occupiesCard(status: string | null | undefined): boolean {
+  return status !== "cancelled";
+}
+
+/** order_assignments 带 orders(demand_days, status) 查回来的那几行 → 占掉的日子（取消的单不算） */
+export function occupiedDays(
+  rows: { orders?: { demand_days?: string[] | null; status?: string | null } | null }[]
+): string[] {
+  return rows.flatMap((r) => (r.orders && occupiesCard(r.orders.status) ? r.orders.demand_days ?? [] : []));
+}
+
 // 服务端和界面共用同一套日期冲突判断，避免只在按钮显示层拦截。
 export function findConflictingDays(
   requestedDays: string[],

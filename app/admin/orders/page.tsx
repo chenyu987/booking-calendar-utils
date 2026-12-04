@@ -12,6 +12,7 @@ import { formatParty } from "@/lib/party";
 import { amountAfterEdit } from "@/lib/pricing";
 import { computeNeed, formatNeed } from "@/lib/assignment";
 import { STATUS_LABELS } from "@/lib/orderStatus";
+import { editClashCheck } from "@/lib/occupancy";
 import {
   parseOrderFilters,
   hasAnyFilter,
@@ -113,6 +114,12 @@ async function updateOrder(formData: FormData) {
     typed
   );
 
+  // 配了资源的单改日子、或者从「已取消」改回来，新占上的那几天不能跟同一个资源上的别的单撞
+  // （分配第 3 条；取消的单不占资源）。拦住时一个字都不写，回到编辑态把原因写出来
+  const status = formData.get("status") as string;
+  const clash = await editClashCheck([{ id, days, status }]);
+  if (clash) redirect(`/admin/orders?edit=${id}&error=${encodeURIComponent(clash)}`);
+
   const { error } = await supabase
     .from("orders")
     .update({
@@ -122,7 +129,7 @@ async function updateOrder(formData: FormData) {
       female_count: female,
       demand_days: days,
       amount,
-      status: formData.get("status") as string,
+      status,
     })
     .eq("id", id);
   if (error) throw new Error(error.message);
@@ -157,6 +164,8 @@ export default async function OrdersAdminPage(
       max?: string;
       assign?: string;
       status?: string;
+      /** 保存被拦下的原因（updateOrder 撞了资源） */
+      error?: string;
     }>;
   }
 ) {
@@ -262,6 +271,7 @@ export default async function OrdersAdminPage(
       </form>
 
       {error && <p style={{ color: "crimson" }}>{error.message}</p>}
+      {searchParams.error && <p style={{ color: "var(--danger)" }}>没存上：{searchParams.error}</p>}
 
       <MobileScroll minWidth={960}>
       <div style={headerRowStyle}>

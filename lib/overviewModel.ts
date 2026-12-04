@@ -28,7 +28,7 @@ import {
   orderStartDay,
 } from "@/lib/revenue";
 import { statusColor, STATUS_LABELS } from "@/lib/orderStatus";
-import { computeNeed, formatNeed, formatGap } from "@/lib/assignment";
+import { computeNeed, formatNeed, formatGap, occupiesCard } from "@/lib/assignment";
 import { isUnknownLocation, locationHintFor, matchesLocationFilter, normalizeLocation, type Region } from "@/lib/locations";
 import { formatParty } from "@/lib/party";
 import { calcAge } from "@/lib/age";
@@ -158,7 +158,8 @@ export function buildOverview(raw: OverviewRaw, p: OverviewParams) {
     if (!s) continue;
     assignedTo.set(a.order_id, [...(assignedTo.get(a.order_id) ?? []), s]);
     const o: any = orderById.get(a.order_id);
-    if (o?.demand_days?.length) {
+    // 取消了的单不占资源（occupiesCard）：那几天这个资源能配给别人
+    if (o?.demand_days?.length && occupiesCard(o.status)) {
       bookedDays.set(a.resource_id, [...(bookedDays.get(a.resource_id) ?? []), ...o.demand_days]);
     }
   }
@@ -172,15 +173,20 @@ export function buildOverview(raw: OverviewRaw, p: OverviewParams) {
   for (const a of assignments) {
     const o: any = orderById.get(a.order_id);
     if (!o) continue;
-    bookingsByResource.set(a.resource_id, [
-      ...(bookingsByResource.get(a.resource_id) ?? []),
-      { days: o.demand_days ?? [], location: o.location ?? null },
-    ]);
-    // 多带一个 orderId —— 分配时要顺着它找回「这个资源上一单是哪一单」，好把那一单点亮
-    usesByResource.set(a.resource_id, [
-      ...(usesByResource.get(a.resource_id) ?? []),
-      { orderId: a.order_id, days: o.demand_days ?? [] },
-    ]);
+    // 取消了的单不占资源（occupiesCard，2026-12-04 用户定的）：资源的路线（「11/26-27 locam · 12/5 locaj」）、
+    // 「最近一次在哪片区域」、撞单标红、「上一单」都不算它 —— 那几天这个资源没去、能配给别人。
+    // 推荐的历史（assignHistory）照旧全带：它自己看 status
+    if (occupiesCard(o.status)) {
+      bookingsByResource.set(a.resource_id, [
+        ...(bookingsByResource.get(a.resource_id) ?? []),
+        { days: o.demand_days ?? [], location: o.location ?? null },
+      ]);
+      // 多带一个 orderId —— 分配时要顺着它找回「这个资源上一单是哪一单」，好把那一单点亮
+      usesByResource.set(a.resource_id, [
+        ...(usesByResource.get(a.resource_id) ?? []),
+        { orderId: a.order_id, days: o.demand_days ?? [] },
+      ]);
+    }
     assignHistory.push({
       resourceId: a.resource_id,
       customerId: o.customer_id ?? null,

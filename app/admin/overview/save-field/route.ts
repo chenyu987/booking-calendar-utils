@@ -8,6 +8,7 @@ import { amountAfterEdit } from "@/lib/pricing";
 import { getPrimaryAdminId } from "@/lib/appSettings";
 import { effectiveAdminId } from "@/lib/orderFrame";
 import { moveContactWithOrder } from "@/lib/personContacts";
+import { editClashCheck } from "@/lib/occupancy";
 
 // 分配模式里那几个字段（客人姓名/地点/男女人数/总价/状态）退出编辑时用
 // navigator.sendBeacon 打到这里，不走 Server Action。
@@ -41,6 +42,17 @@ export async function POST(req: NextRequest) {
     const { data, error } = await supabase.from("admins").select("id").eq("id", adminId).maybeSingle();
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
     if (!data) return NextResponse.json({ error: "没有这个管理员" }, { status: 400 });
+  }
+
+  // 从「已取消」改回来：它重新占资源，可能撞上别人那几天已经配上的（取消的单不占资源）。
+  // 同样拦在任何写库之前
+  if (typeof body.status === "string" && STATUS_LABELS[body.status]) {
+    try {
+      const clash = await editClashCheck([{ id: orderId, status: body.status }]);
+      if (clash) return NextResponse.json({ error: clash }, { status: 400 });
+    } catch (e: any) {
+      return NextResponse.json({ error: e.message }, { status: 500 });
+    }
   }
 
   try {

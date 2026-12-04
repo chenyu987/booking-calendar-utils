@@ -1,3 +1,5 @@
+import { occupiesCard } from "./assignment";
+
 // 同一个资源在同一天被配给了两个订单 —— 「分配三条校验」里的第 3 条。
 //
 // 分配那条路（addAssignment / 匹配台）一直是拦着的，但**改日期那条路没拦**：
@@ -79,6 +81,46 @@ export function resizeConflictReason(
       const days = overlappingDays(newDays, b.days);
       if (days.length > 0) {
         return `${a.holderName ?? "这个资源"} 在 ${days.join("、")} 已经配给别的订单了，改成这个日期会撞上`;
+      }
+    }
+  }
+  return null;
+}
+
+/** 改之前 / 改之后，一单的日子和状态 */
+export type OrderState = { days: string[]; status: string | null };
+
+/**
+ * 改订单（状态、日子）之后，这一单**新占上**的那几天会不会跟同一个资源上的别的单撞。
+ *
+ * 为什么只看「新占上的」：取消的单不占资源（occupiesCard），所以从「已取消」改回来等于
+ * 这一单的日子全是新占的；没取消的单改日子，新占的是多出来的那几天。原来就占着的日子
+ * 要是本来就撞（以前留下的），那是另一件事（界面上标红），不该连改个金额都拦住。
+ *
+ * @param changed 这次改的那几单：id → 改之前 / 改之后
+ * @param cards   这几单配的资源上所有的分配（**含这几单自己**）：哪个资源、持有人、哪一单、
+ *                那一单库里现在的日子和状态。这次改的那几单按 changed 里「改之后」的算 ——
+ *                批量恢复两单互相撞也拦得住
+ */
+export function editClashReason(
+  changed: Map<string, { before: OrderState; after: OrderState }>,
+  cards: { resourceId: string; holderName: string | null; orderId: string; days: string[]; status: string | null }[]
+): string | null {
+  const now = (c: (typeof cards)[number]): OrderState => changed.get(c.orderId)?.after ?? c;
+  for (const [orderId, { before, after }] of changed) {
+    if (!occupiesCard(after.status)) continue;
+    const had = new Set(occupiesCard(before.status) ? before.days : []);
+    const fresh = after.days.filter((d) => !had.has(d));
+    if (fresh.length === 0) continue;
+    for (const mine of cards.filter((c) => c.orderId === orderId)) {
+      for (const other of cards) {
+        if (other.resourceId !== mine.resourceId || other.orderId === orderId) continue;
+        const o = now(other);
+        if (!occupiesCard(o.status)) continue;
+        const days = overlappingDays(fresh, o.days);
+        if (days.length > 0) {
+          return `${mine.holderName ?? "这个资源"} 在 ${days.join("、")} 已经配给别的订单了，这样改会撞上`;
+        }
       }
     }
   }

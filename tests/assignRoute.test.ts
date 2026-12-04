@@ -189,6 +189,24 @@ describe("分配：三条校验（服务端拦，不是界面拦）", () => {
   });
 });
 
+describe("分配：取消了的单不占资源", () => {
+  it("同一个资源那几天配过一单、后来取消了：照样配得上", async () => {
+    fake.db.orders.push({
+      id: "o2",
+      demand_days: ["2026-09-11", "2026-09-12"], // 跟 o1 的 9/11 重叠，但已经取消
+      male_count: 1,
+      female_count: 0,
+      status: "cancelled",
+      location: "locbl",
+    });
+    fake.db.order_assignments.push({ id: "a1", order_id: "o2", resource_id: "s-male" });
+
+    const r = await post({ order_id: "o1", resource_id: "s-male" });
+    expect(r.status).toBe(200);
+    expect(assignments()).toHaveLength(2);
+  });
+});
+
 describe("分配：拖拽暴露出来的那两个洞", () => {
   it("这一单只要一张男资源，配第二张男资源要拦住", async () => {
     expect((await post({ order_id: "o1", resource_id: "s-male" })).status).toBe(200);
