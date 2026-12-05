@@ -202,6 +202,17 @@ export const ACCENTS: { name: string; pick: [string, string]; on: [string, strin
   { name: "墨绿", pick: ["#1f6b4f", "#7fcca8"], on: ["#ffffff", "#0a2018"] },
   { name: "青柠", pick: ["#4f7f14", "#a8d66b"], on: ["#ffffff", "#142108"] },
   { name: "咖啡", pick: ["#6f5543", "#c4a58f"], on: ["#ffffff", "#1f1711"] },
+  // 2026-12-05 用户：「整点我想不到的颜色」，再加一批大胆点的
+  { name: "抹茶", pick: ["#5f7d2e", "#b9d27a"], on: ["#ffffff", "#171f0a"] },
+  { name: "雾霾蓝", pick: ["#4f6f8f", "#a9c0d8"], on: ["#ffffff", "#121b25"] },
+  { name: "焦糖", pick: ["#a0591c", "#e8ad6e"], on: ["#ffffff", "#25150a"] },
+  { name: "薄荷", pick: ["#23805f", "#9df0cf"], on: ["#ffffff", "#08251b"] },
+  { name: "莓果", pick: ["#8e2050", "#e86d9e"], on: ["#ffffff", "#2a0816"] },
+  { name: "电光柠檬", pick: ["#6f7f00", "#e4f53a"], on: ["#ffffff", "#1a1f00"] },
+  { name: "橘子汽水", pick: ["#cc4e14", "#ff9a5c"], on: ["#ffffff", "#2a1204"] },
+  { name: "蜜桃", pick: ["#bd5b3a", "#ffb08f"], on: ["#ffffff", "#2b140b"] },
+  { name: "赤陶", pick: ["#a14a32", "#e59a80"], on: ["#ffffff", "#25110b"] },
+  { name: "钴蓝", pick: ["#1f4fd0", "#8aa6ff"], on: ["#ffffff", "#0b1430"] },
 ];
 
 // 从这天开始往后逐天排（2025-11-08）。更早的日子用不上，直接取打散后的值
