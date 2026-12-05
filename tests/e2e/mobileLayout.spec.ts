@@ -139,7 +139,7 @@ test.describe("手机窄屏", () => {
     // 强调色每天换一套（<html data-accent>，2026-12-05）：脚本挂上了，换一套选中那天跟着变色
     const accent = await page.locator("html").getAttribute("data-accent");
     expect(accent).toMatch(/^\d+$/);
-    await page.evaluate((a) => document.documentElement.setAttribute("data-accent", String((Number(a) + 1) % 6)), accent);
+    await page.evaluate((a) => document.documentElement.setAttribute("data-accent", String((Number(a) + 1) % 14)), accent);
     expect(await pill.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe(bg);
   });
 

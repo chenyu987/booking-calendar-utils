@@ -179,12 +179,13 @@ const vars = (i: 0 | 1) =>
  * `:not([data-theme="light"])` 保证手动选了亮色时系统的偏好不会又把它掰回去。
  */
 /**
- * 每天换一个主题色（2026-12-05 用户要的：「每天都不太一样，没那么无聊」）。
+ * 每天换一个主题色（2026-12-05 用户要的：「每天都不太一样，没那么无聊」；当晚又要「多做一点、随机出现」）。
  * 只换「强调色」这三个 token：选中的那天（day-pick / on-day-pick）、开关打开（switch-on）。
  * 第 0 套就是上面 TOKENS 里原来那套橘黄。
  * 避开已经有含义的颜色：紫（高峰日）、青（Beta 边框）、红（跌 / 危险）。
  * 哪天用哪套：<head> 里的脚本按**浏览器本地日期**算（accentIndexFor），挂 data-accent 在 <html> 上；
  * 不在服务端算，服务器在 UTC，跨日那几小时会跟手机上的「今天」对不上。
+ * 「随机」是按日期打散的伪随机：同一天怎么刷新都是同一套（不是每打开一次跳一个色），相邻两天一定不一样。
  */
 export const ACCENTS: { name: string; pick: [string, string]; on: [string, string] }[] = [
   { name: "橘黄", pick: ["#b8690f", "#e3a961"], on: ["#ffffff", "#1d1404"] },
@@ -193,19 +194,54 @@ export const ACCENTS: { name: string; pick: [string, string]; on: [string, strin
   { name: "海蓝", pick: ["#2361b0", "#82b2ee"], on: ["#ffffff", "#0b1a2e"] },
   { name: "玫瑰", pick: ["#b5386a", "#f08fb5"], on: ["#ffffff", "#2b0f1b"] },
   { name: "芥黄", pick: ["#8f7a12", "#d9c25a"], on: ["#ffffff", "#211c04"] },
+  { name: "琥珀", pick: ["#a86f00", "#f0c04a"], on: ["#ffffff", "#241900"] },
+  { name: "橄榄", pick: ["#5e7024", "#b5c96e"], on: ["#ffffff", "#171c08"] },
+  { name: "栗棕", pick: ["#8a4b2a", "#d9a07e"], on: ["#ffffff", "#24130a"] },
+  { name: "天蓝", pick: ["#1f6fb0", "#7cc0f0"], on: ["#ffffff", "#0a1d2c"] },
+  { name: "石青", pick: ["#44607a", "#9db6cf"], on: ["#ffffff", "#111a24"] },
+  { name: "墨绿", pick: ["#1f6b4f", "#7fcca8"], on: ["#ffffff", "#0a2018"] },
+  { name: "青柠", pick: ["#4f7f14", "#a8d66b"], on: ["#ffffff", "#142108"] },
+  { name: "咖啡", pick: ["#6f5543", "#c4a58f"], on: ["#ffffff", "#1f1711"] },
 ];
 
-/** 某一天（本地日期 y/m/d）用第几套：按天数轮着来，相邻两天一定不一样 */
-export function accentIndexFor(y: number, m: number, d: number): number {
-  const days = Math.floor(Date.UTC(y, m - 1, d) / 86400000);
-  return ((days % ACCENTS.length) + ACCENTS.length) % ACCENTS.length;
+// 从这天开始往后逐天排（2025-11-08）。更早的日子用不上，直接取打散后的值
+const ACCENT_ANCHOR = 20400;
+
+/** 把天数打散成一个看着随机的整数（同一天永远一样） */
+function accentHash(n: number): number {
+  let h = Math.imul(n, 2654435761) >>> 0;
+  h ^= h >>> 15;
+  h = Math.imul(h, 2246822519) >>> 0;
+  h ^= h >>> 13;
+  return h >>> 0;
 }
 
-/** <head> 里同步跑的那段脚本：首屏就带上，不闪。逻辑跟 accentIndexFor 一样（脚本里不能 import） */
+/** 本地日期 → 天数 → 第几套。从固定起点逐天往后排，跟前一天撞了就挪到下一套，所以相邻两天一定不一样 */
+function accentIndexForDays(days: number): number {
+  const k = ACCENTS.length;
+  if (days < ACCENT_ANCHOR) return accentHash(days) % k;
+  let prev = -1;
+  for (let n = ACCENT_ANCHOR; n <= days; n++) {
+    let i = accentHash(n) % k;
+    if (i === prev) i = (i + 1) % k;
+    prev = i;
+  }
+  return prev;
+}
+
+export function accentIndexFor(y: number, m: number, d: number): number {
+  return accentIndexForDays(Math.floor(Date.UTC(y, m - 1, d) / 86400000));
+}
+
+/** <head> 里同步跑的那段脚本：首屏就带上，不闪。脚本里不能 import，跟上面 accentHash / accentIndexForDays 同一套算法手抄一遍
+ *  （别用 Function.toString 嵌：正式构建会把变量名压缩掉）。lib/accent.test.ts 拿几年的日子逐天对两边一样 */
 export function accentScript(): string {
   return (
-    "try{var t=new Date(),n=Math.floor(Date.UTC(t.getFullYear(),t.getMonth(),t.getDate())/864e5)," +
-    `k=${ACCENTS.length};document.documentElement.setAttribute('data-accent',String(((n%k)+k)%k))}catch(e){}`
+    `try{var k=${ACCENTS.length},a=${ACCENT_ANCHOR},t=new Date(),` +
+    "d=Math.floor(Date.UTC(t.getFullYear(),t.getMonth(),t.getDate())/864e5)," +
+    "H=function(n){var h=Math.imul(n,2654435761)>>>0;h^=h>>>15;h=Math.imul(h,2246822519)>>>0;h^=h>>>13;return h>>>0},p;" +
+    "if(d<a)p=H(d)%k;else{p=-1;for(var n=a;n<=d;n++){var i=H(n)%k;if(i===p)i=(i+1)%k;p=i}}" +
+    "document.documentElement.setAttribute('data-accent',String(p))}catch(e){}"
   );
 }
 

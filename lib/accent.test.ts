@@ -1,21 +1,44 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { ACCENTS, accentCss, accentIndexFor, accentScript } from "./theme";
 
-describe("每天换的强调色", () => {
-  it("相邻两天不一样，轮完一圈回到原来那套", () => {
-    const a = accentIndexFor(2026, 12, 5);
-    expect(accentIndexFor(2026, 12, 6)).not.toBe(a);
-    expect(accentIndexFor(2026, 12, 4)).not.toBe(a);
-    const later = new Date(Date.UTC(2026, 11, 5 + ACCENTS.length));
-    expect(accentIndexFor(later.getUTCFullYear(), later.getUTCMonth() + 1, later.getUTCDate())).toBe(a);
+function runScript(): string {
+  const attrs: Record<string, string> = {};
+  const fakeDoc = { documentElement: { setAttribute: (k: string, v: string) => (attrs[k] = v) } };
+  new Function("document", accentScript())(fakeDoc);
+  return attrs["data-accent"];
+}
+
+describe("每天随机换的强调色", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("两年里相邻两天都不一样，每一套都轮得到", () => {
+    const seen = new Set<number>();
+    let prev = -1;
+    for (let i = 0; i < 730; i++) {
+      const t = new Date(Date.UTC(2026, 0, 1 + i));
+      const a = accentIndexFor(t.getUTCFullYear(), t.getUTCMonth() + 1, t.getUTCDate());
+      expect(a).not.toBe(prev);
+      expect(a).toBeGreaterThanOrEqual(0);
+      expect(a).toBeLessThan(ACCENTS.length);
+      seen.add(a);
+      prev = a;
+    }
+    expect(seen.size).toBe(ACCENTS.length);
   });
 
-  it("<head> 里那段脚本算出来的跟 accentIndexFor 一样", () => {
-    const attrs: Record<string, string> = {};
-    const fakeDoc = { documentElement: { setAttribute: (k: string, v: string) => (attrs[k] = v) } };
-    new Function("document", accentScript())(fakeDoc);
-    const t = new Date();
-    expect(attrs["data-accent"]).toBe(String(accentIndexFor(t.getFullYear(), t.getMonth() + 1, t.getDate())));
+  it("不是按顺序轮的（看着随机）", () => {
+    const seq = Array.from({ length: 20 }, (_, i) => accentIndexFor(2026, 12, 1 + i));
+    const steps = new Set(seq.slice(1).map((v, i) => (v - seq[i] + ACCENTS.length) % ACCENTS.length));
+    expect(steps.size).toBeGreaterThan(3);
+  });
+
+  it("<head> 里那段脚本跟 accentIndexFor 逐天一样（三年）", () => {
+    vi.useFakeTimers();
+    for (let i = 0; i < 1100; i += 1) {
+      const t = new Date(2025, 9, 1 + i, 12);
+      vi.setSystemTime(t);
+      expect(runScript()).toBe(String(accentIndexFor(t.getFullYear(), t.getMonth() + 1, t.getDate())));
+    }
   });
 
   it("每套都有亮色、跟系统暗色、手动暗色三条", () => {
