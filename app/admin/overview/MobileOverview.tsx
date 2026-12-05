@@ -367,7 +367,18 @@ export default function MobileOverview({
           {day === today ? " · 今天" : ""}
         </span>
         {openCount > 0 && (
-          <span style={{ fontSize: 13, color: "var(--warn)", fontWeight: 500 }}>{openCount} 单没配齐</span>
+          <span
+            style={{
+              fontSize: 12,
+              fontWeight: 600,
+              color: "var(--await-text)",
+              background: "var(--await-bg)",
+              borderRadius: 999,
+              padding: "2px 9px",
+            }}
+          >
+            {openCount} 单没配齐
+          </span>
         )}
         {/* 开关挪到这一行最右边、字在开关左边，文字照旧「当天开始」（2026-12-05 用户要的） */}
         <span style={{ marginLeft: "auto" }}>
@@ -395,9 +406,11 @@ export default function MobileOverview({
         }}
         style={{
           margin: "0 0 12px",
-          borderRadius: 10,
+          // 2026-12-05 用户要「更好看」：圆角放大、里面留白多一点、轻轻一层阴影（位置和内容不动）
+          borderRadius: 14,
           border: "1px solid var(--border)",
           background: "var(--surface-2)",
+          boxShadow: "0 1px 3px rgba(0,0,0,.05)",
           fontVariantNumeric: "tabular-nums",
         }}
       >
@@ -406,13 +419,13 @@ export default function MobileOverview({
           style={{
             listStyle: "none",
             cursor: "pointer",
-            padding: "9px 12px",
+            padding: "11px 14px",
             // 一张 grid 两行：今年这天 / 去年同期这天（展开了才有）。单数、「·」、金额、几男几女各占一列，
             // 两行上下对得齐，「·」和「$」也对着（2026-12-02 用户要的）。差多少在后面，展开 / 收起的箭头在最右。
             // 列之间的空隙写在格子自己的 padding 上（单数和金额贴着「·」，金额和男女之间空一截）
             display: "grid",
             gridTemplateColumns: "max-content max-content max-content max-content minmax(0, 1fr) max-content",
-            rowGap: 2,
+            rowGap: 3,
             alignItems: "baseline",
             fontSize: 14,
           }}
@@ -423,7 +436,7 @@ export default function MobileOverview({
           </span>
           <span style={HEAD_DOT}>·</span>
           <span style={HEAD_AMOUNT}>
-            <b>${sum.day.amount.toLocaleString()}</b>
+            <b style={{ fontSize: 17 }}>${sum.day.amount.toLocaleString()}</b>
           </span>
           <span style={HEAD_PEOPLE}>
             男 <b>{sum.male}</b> 女 <b>{sum.female}</b>
@@ -489,16 +502,16 @@ export default function MobileOverview({
                 {/* 差多少可以占到箭头底下那一格，窄屏上少折一次行 */}
                 <span style={{ gridColumn: "5 / -1", fontSize: 12 }}>
                   {!(ly.day.count === 0 && ly.day.amount === 0) && (
-                    <DeltaText d={change(sum.day.amount, ly.day.amount)} unit="$" first />
+                    <DeltaText d={change(sum.day.amount, ly.day.amount)} unit="$" first chip />
                   )}
                 </span>
               </>
             ))}
         </summary>
-        <div style={{ padding: "0 12px 10px" }}>
+        <div style={{ padding: "2px 14px 14px" }}>
           {/* 三个框一样大（1fr），但每个至少放得下自己的内容（max-content）：375 宽的手机上
               本季「$14,825 105单」比另外两格长，那格宽几像素，别的不变（2026-12-02 用户要的：一样大、上下对齐） */}
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(max-content, 1fr))", gap: 6 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(max-content, 1fr))", gap: 8 }}>
             <SumTile label="本周" t={sum.weekToDate} prev={ly?.weekToDate} pending={pending} />
             <SumTile label="本月" t={sum.monthToDate} prev={ly?.monthToDate} pending={pending} />
             <SumTile label="本季" t={sum.seasonToDate} prev={ly?.seasonToDate} pending={pending} />
@@ -682,11 +695,11 @@ function OrderCard({
 function SumTile({ label, t, prev, pending }: { label: string; t: Tally; prev?: Tally; pending: string | null }) {
   const none = prev && prev.count === 0 && prev.amount === 0;
   return (
-    <div style={{ padding: "6px", borderRadius: 8, background: "var(--surface)", border: "1px solid var(--border)" }}>
-      <div style={{ fontSize: 11, color: "var(--text-muted)" }}>{label}</div>
+    <div style={{ padding: "8px 9px", borderRadius: 11, background: "var(--surface)", border: "1px solid var(--border)" }}>
+      <div style={{ fontSize: 11, fontWeight: 500, color: "var(--text-muted)", marginBottom: 2 }}>{label}</div>
       {/* 金额在左、单数在右，今年和去年同期（灰字）两行的单数右对齐、上下对得齐（2026-12-02 用户要的）。
           不折行：放不下由外面那张 grid 把这一格撑宽（minmax(max-content, 1fr)） */}
-      <AmountCount style={{ fontSize: 15, fontWeight: 600 }} amount={t.amount} count={t.count} countColor="var(--text-muted)" countSize={12} />
+      <AmountCount style={{ fontSize: 16, fontWeight: 700 }} amount={t.amount} count={t.count} countColor="var(--text-muted)" countSize={12} />
       {pending || !prev || none ? (
         <div data-last-year style={{ fontSize: 11, color: "var(--text-faint)", marginTop: 3 }}>
           {pending || !prev ? pending : "去年无"}
@@ -697,8 +710,8 @@ function SumTile({ label, t, prev, pending }: { label: string; t: Tally; prev?: 
         </div>
       )}
       {!pending && prev && !none && (
-        <div style={{ fontSize: 11 }}>
-          <DeltaText d={change(t.amount, prev.amount)} unit="$" first />
+        <div style={{ fontSize: 11, marginTop: 5 }}>
+          <DeltaText d={change(t.amount, prev.amount)} unit="$" first chip />
         </div>
       )}
     </div>
@@ -731,11 +744,21 @@ function AmountCount({
 }
 
 /** 差多少：涨绿跌红（./lastYear.ts 的 deltaView，跟电脑版同一份） */
-function DeltaText({ d, unit, first }: { d: ReturnType<typeof change>; unit: "$" | "人"; first?: boolean }) {
+function DeltaText({ d, unit, first, chip }: { d: ReturnType<typeof change>; unit: "$" | "人"; first?: boolean; chip?: boolean }) {
   const v = deltaView(d, unit);
+  // chip：带底色的小胶囊（涨绿底、跌红底），手机小结里用
+  const chipStyle: React.CSSProperties | undefined =
+    chip && v.dir !== "flat"
+      ? {
+          display: "inline-block",
+          background: v.dir === "up" ? "var(--delta-up-bg)" : "var(--delta-down-bg)",
+          borderRadius: 6,
+          padding: "1px 6px",
+        }
+      : undefined;
   return (
     // 金额和百分比各自不断开，放不下时百分比整个折到下一行，不会撑出格子
-    <span data-delta={v.dir} style={{ color: v.color, fontWeight: 600, marginLeft: first ? 0 : 6 }}>
+    <span data-delta={v.dir} style={{ color: v.color, fontWeight: 600, marginLeft: first ? 0 : 6, ...chipStyle }}>
       <span style={{ whiteSpace: "nowrap" }}>{v.amount}</span>
       {v.pct ? " " : ""}
       {v.pct && <span style={{ whiteSpace: "nowrap" }}>{v.pct}</span>}

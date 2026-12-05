@@ -45,6 +45,9 @@ export const TOKENS: Record<string, [string, string]> = {
   "switch-off": ["#e3e3e6", "#3a3d45"],
   "switch-knob": ["#ffffff", "#ffffff"],
   "peak": ["#5b3fa8", "#c0aef2"],
+  // 手机小结里「比去年涨 / 跌多少」那个小胶囊的底色（字色还是 ok / danger）
+  "delta-up-bg": ["#e6f4e9", "#1a2c20"],
+  "delta-down-bg": ["#fbe9e7", "#33211f"],
   /** 手机排期总览日期条上选中的那天：实底橘黄，跟「今天」外圈、周末字同一个色系（2026-12-04 用户要的，原来是 solid-bg 黑 / 灰）。
    *  暗色下橘黄偏浅，白字看不清，字用深色 */
   "day-pick": ["#b8690f", "#e3a961"],
