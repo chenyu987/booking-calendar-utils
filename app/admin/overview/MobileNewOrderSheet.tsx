@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useSheetDrag } from "./useSheetDrag";
 import { useRouter } from "next/navigation";
 import { autoTotal, defaultDayPrice, type DayPrices } from "@/lib/pricing";
 import { dateRangeToArray } from "@/lib/dates";
@@ -56,6 +57,10 @@ export default function MobileNewOrderSheet({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const imeEnterAt = useRef(0);
+  // 按住往下滑收起（useSheetDrag.ts）
+  const panelRef = useRef<HTMLFormElement>(null);
+  const backdropRef = useRef<HTMLDivElement>(null);
+  useSheetDrag(panelRef, backdropRef, onClose);
   // 记到谁名下：默认当前身份，可以改。null = 没改过，跟着当前身份
   const [pickedAdmin, setPickedAdmin] = useState<string | null>(null);
   const providerAdmin = pickedAdmin ?? adminId;
@@ -125,8 +130,10 @@ export default function MobileNewOrderSheet({
 
   return (
     <div data-m-new style={{ position: "fixed", inset: 0, zIndex: 950, display: "flex", flexDirection: "column", justifyContent: "flex-end" }}>
-      <div onClick={onClose} style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,.4)" }} />
+      <div ref={backdropRef} onClick={onClose} style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,.4)" }} />
       <form
+        ref={panelRef}
+        data-m-sheet-panel
         // 输入法上屏的回车（lib/ime.ts）不是提交：浏览器自带的「输入框里回车 = 提交」紧跟着就来，记一笔让 onSubmit 扔掉
         onKeyDown={(e) => {
           if (isImeEnter(e.nativeEvent)) imeEnterAt.current = Date.now();
@@ -140,6 +147,7 @@ export default function MobileNewOrderSheet({
           position: "relative",
           maxHeight: "92vh",
           overflowY: "auto",
+          overscrollBehaviorY: "contain",
           background: "var(--bg)",
           borderRadius: "14px 14px 0 0",
           padding: "8px 16px calc(16px + env(safe-area-inset-bottom))",
@@ -149,17 +157,8 @@ export default function MobileNewOrderSheet({
         }}
       >
         <div style={{ width: 40, height: 4, borderRadius: 2, background: "var(--border-strong)", margin: "0 auto" }} />
-        <div style={{ display: "flex", alignItems: "center" }}>
-          <span style={{ fontSize: 19, fontWeight: 600, flex: 1 }}>新建订单</span>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="关闭"
-            style={{ fontSize: 22, lineHeight: 1, padding: "4px 8px", border: "none", background: "none", color: "var(--text-muted)" }}
-          >
-            ×
-          </button>
-        </div>
+        {/* 没有 ×：往下滑或点外面就收（2026-12-05 用户说能滑就不要叉了） */}
+        <div style={{ fontSize: 19, fontWeight: 600 }}>新建订单</div>
 
         <Field label="客人（昵称）">
           <input name="customer_name" value={name} onChange={(e) => setName(e.target.value)} style={input} autoComplete="off" />

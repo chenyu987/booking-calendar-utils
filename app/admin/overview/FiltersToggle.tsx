@@ -40,24 +40,70 @@ export default function FiltersToggle({
   return (
     <>
       {collapsed && <style dangerouslySetInnerHTML={{ __html: ".ov-foldable{display:none!important}" }} />}
+      {/* 一个漏斗图标（2026-12-05 用户要去掉「筛选」两个字）。电脑上图标旁边还带字，手机上只留图标（.ov-filter-text，lib/adminMobile.ts）。
+          收起着、又有筛选在生效：图标变警示色、右上角一个小数字，不能把「正在筛」藏掉 */}
       <button
         type="button"
+        className="ov-filter-btn"
         onClick={toggle}
         aria-expanded={!collapsed}
+        aria-label={collapsed ? "展开统计、筛选和图例" : "收起统计、筛选和图例"}
         title={collapsed ? "展开统计、筛选和图例" : "收起统计、筛选和图例"}
         style={{
+          position: "relative",
+          display: "inline-flex",
+          alignItems: "center",
+          gap: 5,
+          height: 32,
+          minWidth: 32,
+          boxSizing: "border-box",
+          justifyContent: "center",
           fontSize: 13,
           lineHeight: 1,
-          padding: "5px 9px",
+          padding: "0 9px",
           cursor: "pointer",
-          border: "1px solid var(--border)",
-          borderRadius: 4,
-          background: collapsed && active ? "var(--danger-soft-bg)" : "var(--surface-2)",
-          color: collapsed && active ? "var(--warn)" : "var(--text-muted)",
+          border: `1px solid ${!collapsed ? "var(--border-strong)" : "var(--border)"}`,
+          borderRadius: 16,
+          background: !collapsed ? "var(--surface)" : collapsed && active ? "var(--danger-soft-bg)" : "var(--surface-2)",
+          color: collapsed && active ? "var(--warn)" : !collapsed ? "var(--text)" : "var(--text-muted)",
           whiteSpace: "nowrap",
         }}
       >
-        {collapsed ? "▾" : "▴"} 筛选{collapsed && active > 0 ? ` · ${active} 项生效` : ""}
+        <svg aria-hidden width="15" height="15" viewBox="0 0 16 16">
+          <path
+            d="M2.5 3.5h11l-4.2 5v4.3l-2.6 1.2V8.5z"
+            fill={!collapsed ? "currentColor" : "none"}
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinejoin="round"
+          />
+        </svg>
+        <span className="ov-filter-text">筛选{collapsed && active > 0 ? ` · ${active} 项生效` : ""}</span>
+        {collapsed && active > 0 && (
+          <span
+            className="ov-filter-badge"
+            aria-hidden
+            style={{
+              display: "none",
+              position: "absolute",
+              top: -4,
+              right: -4,
+              minWidth: 16,
+              height: 16,
+              padding: "0 4px",
+              boxSizing: "border-box",
+              borderRadius: 8,
+              background: "var(--warn)",
+              color: "var(--bg)",
+              fontSize: 10,
+              fontWeight: 700,
+              lineHeight: "16px",
+              textAlign: "center",
+            }}
+          >
+            {active}
+          </span>
+        )}
       </button>
     </>
   );

@@ -15,6 +15,7 @@ import { MOBILE_BREAKPOINT } from "@/lib/adminMobile";
 import { change, daySummary, startingOn, type DayOrder, type Tally } from "@/lib/daySummary";
 import Switch from "@/components/Switch";
 import { lockAxis, neighborDay, swipeStep } from "@/lib/swipeDay";
+import { EDGE_PX } from "@/lib/edgeDrawer";
 import { deltaView, useLastYearSummary, type LastYearOrder } from "./lastYear";
 import MobileOrderSheet from "./MobileOrderSheet";
 import MobileNewOrderSheet from "./MobileNewOrderSheet";
@@ -37,7 +38,7 @@ import type { Admin } from "@/lib/admins";
 // 选中哪天放地址栏 ?day=（replaceState，不回服务端），刷新 / 分享还是这天。
 
 const SUM_OPEN_KEY = "m_day_summary_open";
-// 「今日开始」开关开没开，也是这台手机自己记
+// 「当天开始」开关开没开，也是这台手机自己记
 const START_ONLY_KEY = "m_start_only";
 
 // 当天小结标题那两行（今年 / 去年同期）的列：单数 | · | 金额 | 几男几女。两行用同一份，才对得齐
@@ -135,11 +136,13 @@ export default function MobileOverview({
     };
     const onStart = (e: TouchEvent) => {
       const t = e.touches[0];
-      // 两根手指（缩放）不管；屏幕左右边缘 20px 留给系统的「返回」手势
-      if (e.touches.length !== 1 || t.clientX < 20 || t.clientX > window.innerWidth - 20) return reset();
+      // 两根手指（缩放）不管；最左边 EDGE_PX 是拉导航抽屉的（app/admin/useEdgeDrawer.ts），最右边 20px 留给系统
+      if (e.touches.length !== 1 || t.clientX < EDGE_PX || t.clientX > window.innerWidth - 20) return reset();
+      // 导航抽屉开着：这时候横滑是推抽屉回去，不是换天
+      if (document.querySelector(".admin-nav[data-open]")) return reset();
       if (sheetOpenRef.current) return reset();
       const target = e.target instanceof Element ? e.target : null;
-      if (target?.closest(".m-day-strip, .admin-nav, .admin-topbar, [data-m-new-btn]")) return reset();
+      if (target?.closest(".m-day-strip, .admin-nav, .admin-nav-backdrop, .admin-topbar, [data-m-new-btn]")) return reset();
       // 日期条底边往上（标题、筛选那几行）不接。日期条是 sticky 的，滚下去以后它的底边就是这片的顶
       const strip = document.querySelector(".m-day-strip");
       const top = Math.max(zone.getBoundingClientRect().top, strip ? strip.getBoundingClientRect().bottom : 0);
@@ -260,7 +263,7 @@ export default function MobileOverview({
     } catch {}
   }, []);
 
-  // 「今日开始」开关（2026-12-04 用户要的）：开了列表只剩这天开始的单，方便对「今天要交哪几个资源」。
+  // 「当天开始」开关（2026-12-04 用户要的）：开了列表只剩这天开始的单，方便对「今天要交哪几个资源」。
   // 只收窄下面的列表；「几单没配齐」和小结照旧按这一天所有在滑的单算 —— 那是这天的全貌，不跟着开关变。
   // 首屏一律关着（服务端不知道 localStorage），挂上以后按这台手机记的来，跟小结展开同一个做法
   const [startOnly, setStartOnly] = useState(false);
@@ -287,15 +290,15 @@ export default function MobileOverview({
   const dayNote = noteByDay.get(day);
 
   return (
-    <div data-mobile-overview style={{ marginTop: 8 }}>
-      <div style={{ marginBottom: 8 }}>{filters}</div>
+    <div data-mobile-overview style={{ marginTop: 10 }}>
+      {/* 筛选收起时这一层是空的，不能自己带外边距（不然标题和日期条之间白空一截）：间距挂在 .ov-filters 上（lib/adminMobile.ts） */}
+      <div>{filters}</div>
 
-      {/* 日期条黏在顶上。窄屏有那条 45px 的顶栏（lib/adminMobile.ts），黏在它下面；
-          手机横过来比 768 宽时没有顶栏，黏在最顶上。必须走 dangerouslySetInnerHTML（CLAUDE.md） */}
+      {/* 必须走 dangerouslySetInnerHTML（CLAUDE.md） */}
       <style
         dangerouslySetInnerHTML={{
-          __html: ".m-day-strip{top:0}@media (max-width:" + MOBILE_BREAKPOINT + "px){.m-day-strip{top:45px}}" +
-            // 小结那个 <details> 不要浏览器自带的小三角（右边自己写了「▾ / 收起」）
+          __html:
+            // 小结那个 <details> 不要浏览器自带的小三角（右边自己画了一个圆底箭头）
             ".m-sum-head::-webkit-details-marker{display:none}" +
             // 持有人踪迹那一行横着滑，不要滚动条（iOS Safari 认这个，不认 scrollbar-width）
             ".m-trace::-webkit-scrollbar{display:none}",
@@ -304,16 +307,14 @@ export default function MobileOverview({
       <div
         ref={stripRef}
         className="m-day-strip"
+        // 不黏顶（2026-12-05）：手机上 .admin-main 是横向滚动容器，sticky 本来就黏不住，还把下面那行挤得叠上几像素。
+        // 跟下面「日期 + 开关」那行之间不画线，靠留白分组（12px），整块更干净
         style={{
-          position: "sticky",
-          zIndex: 5,
           display: "flex",
           gap: 6,
           overflowX: "auto",
-          padding: "8px 2px",
+          padding: "2px 2px 4px",
           margin: "0 -2px",
-          background: "var(--bg)",
-          borderBottom: "1px solid var(--border)",
           scrollbarWidth: "none",
         }}
       >
@@ -356,20 +357,24 @@ export default function MobileOverview({
       <div ref={swipeZoneRef} data-m-swipe-zone style={{ overflowX: "clip", overflowClipMargin: 6 } as React.CSSProperties}>
       <div ref={swipeRef} data-m-swipe>
       {/* 当天小结 */}
-      <div style={{ padding: "10px 2px 6px", display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+      <div style={{ padding: "12px 2px 10px", display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
         <span style={{ fontSize: 17, fontWeight: 600 }}>
           {label.date} {label.weekday}
           {day === today ? " · 今天" : ""}
         </span>
-        <Switch
-          checked={startOnly}
-          onChange={toggleStartOnly}
-          label={day === today ? "今日开始" : "当天开始"}
-          title="开了只显示这天开始的单"
-        />
         {openCount > 0 && (
           <span style={{ fontSize: 13, color: "var(--warn)", fontWeight: 500 }}>{openCount} 单没配齐</span>
         )}
+        {/* 开关挪到这一行最右边、字在开关左边，文字照旧「当天开始」（2026-12-05 用户要的） */}
+        <span style={{ marginLeft: "auto" }}>
+          <Switch
+            checked={startOnly}
+            onChange={toggleStartOnly}
+            label="当天开始"
+            labelFirst
+            title="开了只显示这天开始的单"
+          />
+        </span>
       </div>
       {/* 这天的数。手机上没有「鼠标停上去」，所以放在这儿；平时收着只露一行（这天几单多少钱、几男几女），
           点开才有截至这天的本周 / 本月 / 本季（2026-12-01 用户要的：想看的时候再看）。
@@ -385,7 +390,7 @@ export default function MobileOverview({
           } catch {}
         }}
         style={{
-          margin: "0 0 10px",
+          margin: "0 0 12px",
           borderRadius: 10,
           border: "1px solid var(--border)",
           background: "var(--surface-2)",
@@ -399,7 +404,7 @@ export default function MobileOverview({
             cursor: "pointer",
             padding: "9px 12px",
             // 一张 grid 两行：今年这天 / 去年同期这天（展开了才有）。单数、「·」、金额、几男几女各占一列，
-            // 两行上下对得齐，「·」和「$」也对着（2026-12-02 用户要的）。差多少在后面，收起 / 更多 在最右。
+            // 两行上下对得齐，「·」和「$」也对着（2026-12-02 用户要的）。差多少在后面，展开 / 收起的箭头在最右。
             // 列之间的空隙写在格子自己的 padding 上（单数和金额贴着「·」，金额和男女之间空一截）
             display: "grid",
             gridTemplateColumns: "max-content max-content max-content max-content minmax(0, 1fr) max-content",
@@ -420,7 +425,37 @@ export default function MobileOverview({
             男 <b>{sum.male}</b> 女 <b>{sum.female}</b>
           </span>
           <span />
-          <span style={{ fontSize: 12, color: "var(--text-faint)", paddingLeft: 8 }}>{sumOpen ? "收起 ▴" : "更多 ▾"}</span>
+          {/* 只放一个图标、不写字（2026-12-05 用户要的）：圆底 + 箭头，收着朝下、展开转 180° 朝上 */}
+          <span
+            data-m-sum-toggle
+            aria-label={sumOpen ? "收起" : "展开"}
+            style={{
+              justifySelf: "end",
+              alignSelf: "center",
+              boxSizing: "border-box",
+              // 上下各吃进 4px：圆比这一行字高，不让它把整个资源片撑高
+              margin: "-4px 0 -4px 8px",
+              width: 26,
+              height: 26,
+              borderRadius: 13,
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              background: "var(--surface)",
+              border: "1px solid var(--border-strong)",
+              color: "var(--text)",
+            }}
+          >
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 14 14"
+              aria-hidden
+              style={{ transform: sumOpen ? "rotate(180deg)" : undefined, transition: "transform .2s" }}
+            >
+              <path d="M3 5.5 7 9.5 11 5.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </span>
           {/* 去年同期这一天（灰字，不写「去年」两个字，跟电脑版一样）。人数只写去年几男几女，不算差多少（用户说手机上不要） */}
           {sumOpen &&
             (pending || !ly ? (
@@ -447,7 +482,7 @@ export default function MobileOverview({
                 <span style={{ ...HEAD_LAST, ...HEAD_PEOPLE }}>
                   {ly.male + ly.female > 0 ? `男 ${ly.male} 女 ${ly.female}` : ""}
                 </span>
-                {/* 差多少可以占到「收起」底下那一格，窄屏上少折一次行 */}
+                {/* 差多少可以占到箭头底下那一格，窄屏上少折一次行 */}
                 <span style={{ gridColumn: "5 / -1", fontSize: 12 }}>
                   {!(ly.day.count === 0 && ly.day.amount === 0) && (
                     <DeltaText d={change(sum.day.amount, ly.day.amount)} unit="$" first />

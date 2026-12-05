@@ -183,11 +183,11 @@ export default async function OverviewPage(
     // data-rendered-at：这一次渲染开始查库时的服务端时间。退出分配态时先画上去的新值，
     // 等到「存完之后才开始查库」的那次渲染到了才撤（blockPatch.ts 的 settledPatches）
     <main data-rendered-at={renderedAt}>
-      <div style={{ display: "flex", alignItems: "baseline", gap: 16, flexWrap: "wrap" }}>
+      <div className="ov-titlebar" style={{ display: "flex", alignItems: "baseline", gap: 16, flexWrap: "wrap" }}>
         <h1 style={pageTitleStyle}>排期总览</h1>
         <AdminSwitcher admins={admins} currentId={currentAdmin?.id ?? null} />
         {/* 「筛选」和缩放包成一组：手机上标题行放不下，换行时两个一起换，不拆开 */}
-        <span style={{ display: "inline-flex", alignItems: "center", gap: 12 }}>
+        <span className="ov-tools" style={{ display: "inline-flex", alignItems: "center", gap: 12 }}>
           {/* 收起下面的统计、筛选和图例（手机上它们占大半屏）。初始值服务端读 cookie，首屏不闪 */}
           <FiltersToggle
             initialCollapsed={(await cookies()).get(OVERVIEW_FILTERS_COOKIE)?.value === "1"}

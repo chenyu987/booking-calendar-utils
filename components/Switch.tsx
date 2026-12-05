@@ -8,11 +8,14 @@ export default function Switch({
   onChange,
   label,
   title,
+  labelFirst = false,
 }: {
   checked: boolean;
   onChange: (next: boolean) => void;
   label: string;
   title?: string;
+  /** 字在左、开关在右（iOS 设置里那种排法） */
+  labelFirst?: boolean;
 }) {
   return (
     <button
@@ -34,6 +37,7 @@ export default function Switch({
         WebkitTapHighlightColor: "transparent",
       }}
     >
+      {labelFirst && label}
       <span
         aria-hidden
         style={{
@@ -61,7 +65,7 @@ export default function Switch({
           }}
         />
       </span>
-      {label}
+      {!labelFirst && label}
     </button>
   );
 }

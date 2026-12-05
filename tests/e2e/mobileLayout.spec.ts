@@ -149,15 +149,9 @@ test.describe("手机窄屏", () => {
     await page.reload();
     await expect(page.locator("html[data-standalone]")).toHaveCount(1);
     await h1.waitFor();
-    expect((await h1.boundingBox())!.y - before).toBeGreaterThanOrEqual(50);
-    // 顶上钉着一块实底（页面底色），往下滚时内容从它下面过，不从模糊里穿过
-    const cap = await page.evaluate(() => {
-      const st = getComputedStyle(document.body, "::before");
-      return { position: st.position, height: parseFloat(st.height), bg: st.backgroundColor, body: getComputedStyle(document.body).backgroundColor };
-    });
-    expect(cap.position).toBe("fixed");
-    expect(cap.height).toBeGreaterThanOrEqual(50);
-    expect(cap.bg).toBe(cap.body);
+    expect((await h1.boundingBox())!.y - before).toBeGreaterThanOrEqual(40);
+    // 滚动时顶上不留一条钉住的空白（2026-12-05 用户嫌太大）
+    expect(await page.evaluate(() => getComputedStyle(document.body, "::before").content)).toBe("none");
   });
 
   // 左右滑切日期（2026-12-04）：左滑后一天、右滑前一天；竖着滚列表不能误触。
@@ -254,6 +248,34 @@ test.describe("手机窄屏", () => {
     await expect(sum.locator("summary [data-last-year]").filter({ hasText: "$100,000" })).toBeVisible();
     await expect(sum.locator('[data-delta="down"]').first()).toBeVisible();
     expect(asked).toBe(1);
+  });
+
+  // 详情面板按住往下滑收起（2026-12-05 用户要的，像 iPhone 自带的面板）；拖一点点松手弹回原位、不留 transform
+  test("排期总览：详情面板往下滑收起，拖一点点弹回", async ({ page }) => {
+    await goto(page, `/admin/overview?day=${orderDay(3)}`);
+    await page.locator('[data-m-order="ord-main"]').click();
+    const sheet = page.locator('[data-m-sheet="ord-main"]');
+    const panel = sheet.locator("[data-m-sheet-panel]");
+    await expect(panel).toBeVisible();
+    await page.waitForTimeout(300);
+    const cdp = await page.context().newCDPSession(page);
+    async function drag(x: number, y0: number, y1: number) {
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y: y0 }] });
+      for (let i = 1; i <= 10; i++) {
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y0 + ((y1 - y0) * i) / 10 }] });
+        await page.waitForTimeout(16);
+      }
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    }
+    const top = (await panel.boundingBox())!.y;
+    // 只拖 40px：弹回去，面板还在
+    await drag(200, top + 12, top + 52);
+    await page.waitForTimeout(400);
+    await expect(sheet).toBeVisible();
+    expect(await panel.evaluate((el) => (el as HTMLElement).style.transform)).toBe("");
+    // 拖 300px：收起
+    await drag(200, top + 12, top + 312);
+    await expect(sheet).toHaveCount(0);
   });
 
   test("排期总览：点单子弹出详情，有已配的资源和能配的候选；点遮罩关掉", async ({ page }) => {
@@ -401,7 +423,39 @@ test.describe("手机窄屏", () => {
     });
   }
 
-  test("点 logo 滑出导航（占屏幕一部分），点链接换页后自己收起，点右边压暗的页面或 ✕ 也能收", async ({ page }) => {
+  // 从屏幕最左边往右滑拉出导航、往左滑推回去（2026-12-05 用户要的，照手机版 Claude）；排期总览上这一下不能顺带切了日子
+  test("从最左边往右滑拉出导航，往左滑推回去，不切日子", async ({ page }) => {
+    await goto(page, `/admin/overview?day=${orderDay(3)}`);
+    await page.locator("[data-mobile-overview]").waitFor();
+    await page.waitForTimeout(300);
+    const nav = page.locator(".admin-nav");
+    const cdp = await page.context().newCDPSession(page);
+    async function drag(x0: number, x1: number, y: number) {
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: x0, y }] });
+      for (let i = 1; i <= 10; i++) {
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x0 + ((x1 - x0) * i) / 10, y }] });
+        await page.waitForTimeout(16);
+      }
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    }
+    await expect(nav).toBeHidden();
+    await drag(6, 260, 500);
+    await expect(nav).toHaveAttribute("data-open");
+    await expect.poll(async () => Math.round((await nav.boundingBox())!.x)).toBe(0);
+    await expect(page).toHaveURL(new RegExp(`day=${orderDay(3)}`));
+    // 不留内联 transform
+    expect(await nav.evaluate((el) => (el as HTMLElement).style.transform)).toBe("");
+    await drag(340, 40, 500);
+    await expect(nav).not.toHaveAttribute("data-open");
+    await expect(nav).toBeHidden();
+    await expect(page).toHaveURL(new RegExp(`day=${orderDay(3)}`));
+    // 不从最左边开始的右滑还是切到前一天，不拉抽屉
+    await drag(100, 300, 500);
+    await expect(page).toHaveURL(new RegExp(`day=${orderDay(2)}`));
+    await expect(nav).toBeHidden();
+  });
+
+  test("点 logo 滑出导航（占屏幕一部分），点链接换页后自己收起，点右边压暗的页面也能收，没有 ✕", async ({ page }) => {
     await goto(page, "/admin/orders");
     const nav = page.locator(".admin-nav");
     await page.getByRole("button", { name: "打开导航" }).click();
@@ -423,10 +477,10 @@ test.describe("手机窄屏", () => {
     await page.mouse.click(page.viewportSize()!.width - 20, 400);
     await expect(nav).toBeHidden();
 
+    // ✕ 去掉了（2026-12-05 用户要的：往左滑或点外面收）
     await page.getByRole("button", { name: "打开导航" }).click();
     await expect(nav).toBeVisible();
-    await page.getByRole("button", { name: "关闭导航" }).click();
-    await expect(nav).toBeHidden();
+    await expect(page.getByRole("button", { name: "关闭导航" })).toHaveCount(0);
   });
 });
 

@@ -5,8 +5,9 @@ import ServiceWorker from "./ServiceWorker";
 import { MOBILE_BREAKPOINT } from "@/lib/adminMobile";
 
 // 从 iPhone 主屏幕打开时顶上空出多少（px），让开 iOS 26 状态栏下面那段模糊。
-// 截图量出来模糊大约往下拖 40pt，留足余量取 52（「刚好够」换台手机就不够）
-const STANDALONE_TOP = 52;
+// 实机截图量过：iOS 那段模糊从状态栏往下拖到四十出头像素就淡没了。42 + .admin-main 自己的 10px 内边距，
+// 标题那一行从 52px 起，字落在 56px 往下（2026-12-05 用户要「尽量往上靠、但不能糊」，原来 52 + 10 嫌空太多）
+const STANDALONE_TOP = 42;
 
 // 主屏幕打开时那几条让位的规则。两种认法都挂：媒体查询（安卓、manifest 写了 standalone 的）
 // 和 <html data-standalone>（下面 <head> 里的脚本按 navigator.standalone 设，iOS 靠这个）
@@ -15,12 +16,10 @@ function standaloneCss() {
     p + "body{padding-top:" + STANDALONE_TOP + "px}" +
     p + ".admin-nav{padding-top:" + STANDALONE_TOP + "px!important}" +
     p + ".top-pin{top:" + (STANDALONE_TOP + 8) + "px!important}" +
-    p + ".m-day-strip{top:" + STANDALONE_TOP + "px!important}" +
-    p + "#resource-panel[data-expanded]{top:" + STANDALONE_TOP + "px!important}" +
-    // 顶上那 STANDALONE_TOP 钉一块实底（页面底色）：往下滚时内容从它下面过、不从 iOS 那段模糊里穿过。
-    // 模糊盖在一整块同色上就看不出来了 —— 这是唯一能让它「消失」的办法（2026-12-05 用户还嫌糊）。
-    // 层级压过贴顶的日期条（5）、浮条（850），低于导航抽屉（1000+，抽屉自己让开了这一段）
-    p + "body::before{content:'';position:fixed;top:0;left:0;right:0;height:" + STANDALONE_TOP + "px;background:var(--bg);z-index:950;pointer-events:none}";
+    p + "#resource-panel[data-expanded]{top:" + STANDALONE_TOP + "px!important}";
+    // 2026-12-05 试过在顶上钉一块 52px 的实底，滚动时内容不从模糊里过 —— 用户嫌滚起来顶上空一大截。
+    // 现在只在停着的时候让开：顶上留 52px，标题清楚；往下滚时内容从状态栏下面用过去、被系统模糊，
+    // 跟 iPhone 自带的 App 一个样子。别再加回那块实底
   return (
     "@media (display-mode: standalone) and (max-width:" + MOBILE_BREAKPOINT + "px){" + rules("") + "}" +
     "@media (max-width:" + MOBILE_BREAKPOINT + "px){" + rules(":root[data-standalone] ") + "}"

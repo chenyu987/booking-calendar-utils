@@ -1,7 +1,8 @@
 "use client";
 
 import { useHolderCopy, Icon, ICON_COPY, ICON_CHECK, ICON_X } from "./useHolderCopy";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useSheetDrag } from "./useSheetDrag";
 import { useRouter } from "next/navigation";
 import type { OverviewModel } from "@/lib/overviewModel";
 import { displayName } from "@/lib/person";
@@ -67,6 +68,11 @@ export default function MobileOrderSheet({
     };
   }, []);
 
+  // 按住往下滑收起（useSheetDrag.ts）
+  const panelRef = useRef<HTMLDivElement>(null);
+  const backdropRef = useRef<HTMLDivElement>(null);
+  useSheetDrag(panelRef, backdropRef, onClose);
+
   // 单子没了（被别人删了、被筛掉了）就关掉
   useEffect(() => {
     if (!o) onClose();
@@ -78,11 +84,14 @@ export default function MobileOrderSheet({
       data-m-sheet={orderId}
       style={{ position: "fixed", inset: 0, zIndex: 950, display: "flex", flexDirection: "column", justifyContent: "flex-end" }}
     >
-      <div onClick={onClose} style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,.4)" }} />
+      <div ref={backdropRef} onClick={onClose} style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,.4)" }} />
       <div
+        ref={panelRef}
+        data-m-sheet-panel
         style={{
           position: "relative",
           maxHeight: "88vh",
+          overscrollBehaviorY: "contain",
           overflowY: "auto",
           background: "var(--bg)",
           borderRadius: "14px 14px 0 0",
@@ -91,7 +100,7 @@ export default function MobileOrderSheet({
         }}
       >
         <div style={{ width: 40, height: 4, borderRadius: 2, background: "var(--border-strong)", margin: "0 auto 10px" }} />
-        <Header o={o} onClose={onClose} />
+        <Header o={o} />
         {/* key：存完新数据合进来以后表单从新值重新开始（存的就是这些值，不会丢打的字） */}
         <EditForm
           key={[o.status, o.amount, editor?.note ?? "", o.male_count, o.female_count, o.admin_id, ...(o.demand_days ?? [])].join("|")}
@@ -111,7 +120,7 @@ export default function MobileOrderSheet({
   );
 }
 
-function Header({ o, onClose }: { o: any; onClose: () => void }) {
+function Header({ o }: { o: any }) {
   const days = [...(o.demand_days as string[])].sort();
   const bad = isUnknownLocation(o.location);
   return (
@@ -129,14 +138,7 @@ function Header({ o, onClose }: { o: any; onClose: () => void }) {
           <div style={{ fontSize: 12, color: "var(--danger)", marginTop: 2 }}>⚠ {locationHintFor(o.location)}</div>
         )}
       </div>
-      <button
-        type="button"
-        onClick={onClose}
-        aria-label="关闭"
-        style={{ fontSize: 22, lineHeight: 1, padding: "4px 8px", border: "none", background: "none", color: "var(--text-muted)" }}
-      >
-        ×
-      </button>
+      {/* 没有 ×：往下滑或点外面就收（2026-12-05 用户说能滑就不要叉了） */}
     </div>
   );
 }

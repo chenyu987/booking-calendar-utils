@@ -13,7 +13,7 @@
 // 抽屉宽度要压过 ResizableNav 内联的 width（来自 cookie），所以带 !important。
 // 抽屉跟着内容宽（max-content，右边留 20px），右边露出压暗的页面，点那儿就收（2026-12-04 用户定的）。
 // 来回改过：写死 240 太宽 → 跟内容走（max-content）太窄 → 铺满整屏（加了右上角 ✕）用户嫌丑 → 现在这样。
-// 字号放大一档，手指好点；✕ 留着（.nav-drawer-close，ResizableNav），单手够不着右边时也能关
+// 字号放大一档，手指好点。✕ 2026-12-05 去掉了：往左滑（app/admin/useEdgeDrawer.ts）或点右边压暗的页面收
 export const MOBILE_BREAKPOINT = 768;
 
 // 拼成数组再 join，不用 `模板串` + "..." 连加：Next 的编译器把那种写法常量折叠时
@@ -26,9 +26,9 @@ export const ADMIN_MOBILE_CSS = [
   ".admin-main h1{margin-left:40px!important;line-height:28px}",
   ".admin-nav{position:fixed;top:0;left:0;bottom:0;z-index:1001;width:max-content!important;min-width:0;max-width:80vw;padding-right:20px!important;" +
     "overflow-y:auto!important;background:var(--bg);border-right:1px solid var(--border);box-shadow:4px 0 24px rgba(0,0,0,.18);" +
-    "transform:translateX(-100%);transition:transform .2s ease;visibility:hidden}",
-  ".admin-nav[data-open]{transform:none;visibility:visible}",
-  ".nav-drawer-close{display:flex!important;margin-left:16px}",
+    "transform:translateX(-100%);transition:transform .2s ease,visibility 0s linear .2s;visibility:hidden}",
+  // 收起时等用完再藏（visibility 晚 .2s），不然一松手就啪地没了，看不到滑回去
+  ".admin-nav[data-open]{transform:none;visibility:visible;transition:transform .2s ease}",
   ".admin-nav a,.admin-nav button{font-size:19px!important}",
   // 顶上的 Epbeta 跟着放大，不然比菜单字还小（logo 字号写在内联样式里，用 zoom 整体放大）
   ".nav-brand{zoom:1.3}",
@@ -47,6 +47,14 @@ export const ADMIN_MOBILE_CSS = [
   // 类型补到上一行的空位里。不然表单整块先换行、类型单独掉到最底下一行（2026-12-01 用户要挪上去）。
   // !important：FilterForm 身上有行内的 display:flex
   ".ov-filters{flex-wrap:wrap}.ov-filters>form{display:contents!important}",
+  // 排期总览手机版顶上那几块的节奏（2026-12-05 用户嫌一会儿空一大截、一会儿挤）：
+  // 标题行上下居中、不带外边距（iPhone 上原生下拉比字高，按 baseline 排会把整行撑高）；
+  // 筛选展开时自己带下边距，收起时整个没了、不留空
+  ".ov-titlebar{align-items:center!important;row-gap:8px;column-gap:8px!important;flex-wrap:nowrap!important}.ov-titlebar h1{margin-top:0!important;margin-bottom:0!important;white-space:nowrap}",
+  // 标题行右边：筛选图标在左、切换人的胶囊在最右（2026-12-05 用户要的）。手机上筛选只留图标，有筛选生效时右上角小数字
+  ".ov-tools{order:2;margin-left:auto}.ov-admin{order:3}",
+  ".ov-filter-text{display:none}.ov-filter-btn{padding:0!important;width:32px}.ov-filter-badge{display:block!important}",
+  ".ov-filters{margin-bottom:10px}",
   // Provider 管理「新增」那排的「地址 ▾」浮出来的小面板：桌面上贴着按钮往右长 260px，手机上按钮换行到靠右，
   // 面板伸出屏外（599px），右半边点不着。手机上改成左右各留 16px 铺满屏宽；top 不设 = 还在按钮正下方
   ".addr-pop-panel{position:fixed!important;left:16px!important;right:16px!important;width:auto!important;top:auto!important;box-sizing:border-box}",

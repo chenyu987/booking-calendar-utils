@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { clampNavWidth, DEFAULT_NAV_WIDTH, NAV_CONTENT_WIDTH } from "@/lib/navWidth";
 import Link from "next/link";
 import { EpbetaLogo, EpbetaMark } from "../EpbetaLogo";
+import { useEdgeDrawer } from "./useEdgeDrawer";
 
 // 收起后鼠标停到标题左边那个 logo 上多久才滑出导航：鼠标路过不该把它弹出来
 const PEEK_DELAY_MS = 80;
@@ -70,6 +71,10 @@ export default function ResizableNav({
   // 手机上侧边栏是个抽屉（样式在 lib/adminMobile.ts，桌面上这几样都不起作用）。
   // 开没开是纯客户端状态：点一下就该出来，不值得回服务端
   const [drawerOpen, setDrawerOpen] = useState(false);
+  // 手机上从屏幕最左边往右滑也能拉出来、开着往左滑推回去（useEdgeDrawer.ts）
+  const navRef = useRef<HTMLElement>(null);
+  const backdropRef = useRef<HTMLDivElement>(null);
+  useEdgeDrawer(drawerOpen, setDrawerOpen, navRef, backdropRef);
   // 收起时浮出来的那一下（纯客户端，跟宽度无关：浮出不改 cookie）
   const [peek, setPeek] = useState(false);
   const peekTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -159,6 +164,7 @@ export default function ResizableNav({
         </button>
       </div>
       <div
+        ref={backdropRef}
         className="admin-nav-backdrop"
         data-open={drawerOpen || undefined}
         onClick={() => setDrawerOpen(false)}
@@ -203,6 +209,7 @@ export default function ResizableNav({
         </>
       )}
       <nav
+        ref={navRef}
         className="admin-nav"
         data-open={drawerOpen || undefined}
         data-collapsed={collapsed || undefined}
@@ -257,25 +264,7 @@ export default function ResizableNav({
             >
               <SidebarIcon pointRight={peeking} />
             </button>
-            {/* 手机上抽屉铺满整屏，外面的遮罩点不到了，靠这个 ✕ 关。桌面上 display:none（lib/adminMobile.ts 里才打开） */}
-            <button
-              type="button"
-              className="nav-drawer-close"
-              aria-label="关闭导航"
-              onClick={() => setDrawerOpen(false)}
-              style={{
-                display: "none",
-                border: "none",
-                background: "transparent",
-                padding: 4,
-                color: "var(--text-muted)",
-                cursor: "pointer",
-                fontSize: 20,
-                lineHeight: 1,
-              }}
-            >
-              ✕
-            </button>
+            {/* 手机上原来这儿有个 ✕，2026-12-05 去掉了：往左滑（useEdgeDrawer）或点右边压暗的页面就收 */}
           </div>
           {children}
         </div>

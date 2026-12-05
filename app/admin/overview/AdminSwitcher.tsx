@@ -16,17 +16,53 @@ export default function AdminSwitcher({ admins, currentId }: { admins: Admin[]; 
   const router = useRouter();
   const unset = !currentId;
 
+  const current = admins.find((a) => a.id === currentId);
+  const name = current?.name ?? "先选你是谁";
+  // 胶囊：左边一个首字母圆头像、名字、小箭头（2026-12-05 用户要更有高级感）。
+  // 点下去还是原生下拉（透明地铺在整个胶囊上）：手机上弹系统的选择轮，键盘、读屏、测试都照旧认 select
   return (
     <label
+      className="ov-admin"
       style={{
+        position: "relative",
         display: "inline-flex",
         alignItems: "center",
-        gap: 6,
-        fontSize: 13,
-        color: unset ? "var(--warn)" : "var(--text-muted)",
+        gap: 7,
+        height: 32,
+        boxSizing: "border-box",
+        padding: "0 10px 0 4px",
+        borderRadius: 16,
+        border: `1px solid ${unset ? "var(--warn)" : "var(--border)"}`,
+        background: "var(--surface-2)",
+        fontSize: 14,
+        fontWeight: 500,
+        color: unset ? "var(--warn)" : "var(--text)",
+        cursor: "pointer",
+        whiteSpace: "nowrap",
       }}
       title="切到谁，新建的单子就记成谁的客人。每台电脑各记各的"
     >
+      <span
+        aria-hidden
+        style={{
+          width: 24,
+          height: 24,
+          borderRadius: 12,
+          display: "inline-flex",
+          alignItems: "center",
+          justifyContent: "center",
+          background: unset ? "var(--surface)" : "var(--day-pick)",
+          color: unset ? "var(--warn)" : "var(--on-day-pick)",
+          fontSize: 12,
+          fontWeight: 700,
+        }}
+      >
+        {unset ? "?" : name.slice(0, 1).toUpperCase()}
+      </span>
+      <span aria-hidden>{name}</span>
+      <svg aria-hidden width="10" height="10" viewBox="0 0 10 10" style={{ color: "var(--text-faint)" }}>
+        <path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
       {/* 原来下拉前面写着「当前身份」四个字，2026-12-04 用户让去掉（标题那一行太挤）。
           名字挪到 aria-label 上：读屏和测试（getByLabel("当前身份")）还认得它；鼠标停上去有 title 说明 */}
       <select
@@ -37,10 +73,14 @@ export default function AdminSwitcher({ admins, currentId }: { admins: Admin[]; 
           router.refresh();
         }}
         style={{
-          padding: "3px 6px",
-          fontSize: 13,
-          borderRadius: 4,
-          border: `1px solid ${unset ? "var(--warn)" : "var(--border-strong)"}`,
+          position: "absolute",
+          inset: 0,
+          width: "100%",
+          height: "100%",
+          opacity: 0,
+          cursor: "pointer",
+          // 16px：iOS 上字号小于 16 的下拉一点就整页放大
+          fontSize: 16,
         }}
       >
         {unset && (
