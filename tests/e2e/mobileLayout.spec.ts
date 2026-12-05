@@ -136,6 +136,11 @@ test.describe("手机窄屏", () => {
     });
     expect(want).not.toBe("rgba(0, 0, 0, 0)");
     expect(bg).toBe(want);
+    // 强调色每天换一套（<html data-accent>，2026-12-05）：脚本挂上了，换一套选中那天跟着变色
+    const accent = await page.locator("html").getAttribute("data-accent");
+    expect(accent).toMatch(/^\d+$/);
+    await page.evaluate((a) => document.documentElement.setAttribute("data-accent", String((Number(a) + 1) % 6)), accent);
+    expect(await pill.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe(bg);
   });
 
   // 从 iPhone 主屏幕打开（navigator.standalone）：iOS 26 在状态栏下面盖一段模糊，标题要让开它。
@@ -473,11 +478,24 @@ test.describe("手机窄屏", () => {
     await expect(nav).toBeHidden();
   });
 
-  test("点 logo 滑出导航（占屏幕一部分），点链接换页后自己收起，点右边压暗的页面也能收，没有 ✕", async ({ page }) => {
+  // 标题左边那个开抽屉的 logo 去掉了（2026-12-05 用户要的），只剩从最左边往右滑
+  test("标题左边没有 logo 按钮；左滑拉出导航（占屏幕一部分），点链接换页后自己收起，点右边压暗的页面也能收，没有 ✕", async ({ page }) => {
     await goto(page, "/admin/orders");
     const nav = page.locator(".admin-nav");
-    await page.getByRole("button", { name: "打开导航" }).click();
-    await expect(nav).toBeVisible();
+    await expect(page.getByRole("button", { name: "打开导航" })).toHaveCount(0);
+    const cdp = await page.context().newCDPSession(page);
+    async function edgeOpen() {
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 6, y: 500 }] });
+      for (let i = 1; i <= 10; i++) {
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 6 + 25 * i, y: 500 }] });
+        await page.waitForTimeout(16);
+      }
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await expect(nav).toBeVisible();
+    }
+    // 标题贴左边，不再给 logo 让位
+    expect((await page.locator(".admin-main h1").first().boundingBox())!.x).toBeLessThan(30);
+    await edgeOpen();
     // 滑出来有 0.2s 动画，等它停在屏幕左边
     await expect.poll(async () => Math.round((await nav.boundingBox())!.x)).toBe(0);
     // 跟着内容宽，右边露出一大块页面（2026-12-04 用户定的：铺满整屏不好看、78% 空白太多）
@@ -489,15 +507,13 @@ test.describe("手机窄屏", () => {
     await page.waitForURL(/\/admin\/customers/);
     await expect(nav).toBeHidden();
 
-    await page.getByRole("button", { name: "打开导航" }).click();
-    await expect(nav).toBeVisible();
+    await edgeOpen();
     // 点右边压暗的那块收起
     await page.mouse.click(page.viewportSize()!.width - 20, 400);
     await expect(nav).toBeHidden();
 
     // ✕ 去掉了（2026-12-05 用户要的：往左滑或点外面收）
-    await page.getByRole("button", { name: "打开导航" }).click();
-    await expect(nav).toBeVisible();
+    await edgeOpen();
     await expect(page.getByRole("button", { name: "关闭导航" })).toHaveCount(0);
   });
 });

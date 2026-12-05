@@ -22,8 +22,8 @@ export const ADMIN_MOBILE_CSS = [
   "@media (max-width:" + MOBILE_BREAKPOINT + "px){",
   ".admin-shell{flex-direction:column;position:relative}",
   // top:10 / left:10 = .admin-main 的内边距，高 28 = 标题（20px 字）那一行的高：跟标题同一行、上下居中
-  ".admin-topbar{display:flex!important;align-items:center;position:absolute;top:10px;left:10px;height:28px;z-index:900}",
-  ".admin-main h1{margin-left:40px!important;line-height:28px}",
+  // 标题左边原来那个开抽屉的 logo 去掉了（2026-12-05），从最左边往右滑拉出导航
+  ".admin-main h1{line-height:28px}",
   ".admin-nav{position:fixed;top:0;left:0;bottom:0;z-index:1001;width:max-content!important;min-width:0;max-width:80vw;padding-right:20px!important;" +
     "overflow-y:auto!important;background:var(--bg);border-right:1px solid var(--border);box-shadow:4px 0 24px rgba(0,0,0,.18);" +
     "transform:translateX(-100%);transition:transform .2s ease,visibility 0s linear .2s;visibility:hidden}",

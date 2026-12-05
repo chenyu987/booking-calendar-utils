@@ -1,5 +1,5 @@
 import { cookies } from "next/headers";
-import { themeCss, parseTheme, THEME_COOKIE, TOKENS } from "@/lib/theme";
+import { themeCss, accentCss, accentScript, parseTheme, THEME_COOKIE, TOKENS } from "@/lib/theme";
 import UpdateNotice from "./UpdateNotice";
 import ServiceWorker from "./ServiceWorker";
 import { MOBILE_BREAKPOINT } from "@/lib/adminMobile";
@@ -85,6 +85,8 @@ export default async function RootLayout(
             __html:
               // 两套配色的变量。必须排在最前面：后面那些规则要用这里的 var()
               themeCss() +
+              // 每天换的强调色，压在上面那套之上（lib/theme.ts 的 ACCENTS）
+              accentCss() +
               "input.location-input::-webkit-calendar-picker-indicator{display:none!important}" +
               // 日期条上的空备注：平时完全看不见，鼠标移上去才浮出一条虚线。
               // 这条必须是 CSS 的 :hover，不能用 React state —— 点进去编辑时这个
@@ -120,6 +122,8 @@ export default async function RootLayout(
               "document.documentElement.setAttribute('data-standalone','')}catch(e){}",
           }}
         />
+        {/* 今天用哪套强调色：按手机本地日期，同步跑、首屏就带上 */}
+        <script dangerouslySetInnerHTML={{ __html: accentScript() }} />
       </head>
       <body
         style={{

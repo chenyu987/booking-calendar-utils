@@ -178,6 +178,50 @@ const vars = (i: 0 | 1) =>
  * 暗色写两遍是故意的：一遍给「跟系统走」，一遍给「手动选了暗色」。
  * `:not([data-theme="light"])` 保证手动选了亮色时系统的偏好不会又把它掰回去。
  */
+/**
+ * 每天换一个主题色（2026-12-05 用户要的：「每天都不太一样，没那么无聊」）。
+ * 只换「强调色」这三个 token：选中的那天（day-pick / on-day-pick）、开关打开（switch-on）。
+ * 第 0 套就是上面 TOKENS 里原来那套橘黄。
+ * 避开已经有含义的颜色：紫（高峰日）、青（Beta 边框）、红（跌 / 危险）。
+ * 哪天用哪套：<head> 里的脚本按**浏览器本地日期**算（accentIndexFor），挂 data-accent 在 <html> 上；
+ * 不在服务端算，服务器在 UTC，跨日那几小时会跟手机上的「今天」对不上。
+ */
+export const ACCENTS: { name: string; pick: [string, string]; on: [string, string] }[] = [
+  { name: "橘黄", pick: ["#b8690f", "#e3a961"], on: ["#ffffff", "#1d1404"] },
+  { name: "珊瑚", pick: ["#c2502f", "#f2967a"], on: ["#ffffff", "#2a120b"] },
+  { name: "松绿", pick: ["#2f7d3a", "#86cf8e"], on: ["#ffffff", "#0e2111"] },
+  { name: "海蓝", pick: ["#2361b0", "#82b2ee"], on: ["#ffffff", "#0b1a2e"] },
+  { name: "玫瑰", pick: ["#b5386a", "#f08fb5"], on: ["#ffffff", "#2b0f1b"] },
+  { name: "芥黄", pick: ["#8f7a12", "#d9c25a"], on: ["#ffffff", "#211c04"] },
+];
+
+/** 某一天（本地日期 y/m/d）用第几套：按天数轮着来，相邻两天一定不一样 */
+export function accentIndexFor(y: number, m: number, d: number): number {
+  const days = Math.floor(Date.UTC(y, m - 1, d) / 86400000);
+  return ((days % ACCENTS.length) + ACCENTS.length) % ACCENTS.length;
+}
+
+/** <head> 里同步跑的那段脚本：首屏就带上，不闪。逻辑跟 accentIndexFor 一样（脚本里不能 import） */
+export function accentScript(): string {
+  return (
+    "try{var t=new Date(),n=Math.floor(Date.UTC(t.getFullYear(),t.getMonth(),t.getDate())/864e5)," +
+    `k=${ACCENTS.length};document.documentElement.setAttribute('data-accent',String(((n%k)+k)%k))}catch(e){}`
+  );
+}
+
+/** 每套强调色的 CSS。亮 / 暗各一遍，暗色跟 themeCss 一样写两遍（跟系统 / 手动选了暗色）；选择器都比 themeCss 的多一个属性，压得住 */
+export function accentCss(): string {
+  return ACCENTS.map((a, i) => {
+    const v = (j: 0 | 1) => `--day-pick:${a.pick[j]};--switch-on:${a.pick[j]};--on-day-pick:${a.on[j]}`;
+    const sel = `:root[data-accent="${i}"]`;
+    return (
+      `${sel}{${v(0)}}` +
+      `@media (prefers-color-scheme: dark){${sel}:not([data-theme="light"]){${v(1)}}}` +
+      `${sel}[data-theme="dark"]{${v(1)}}`
+    );
+  }).join("");
+}
+
 export function themeCss(): string {
   return [
     `:root{color-scheme:light;${vars(0)}}`,

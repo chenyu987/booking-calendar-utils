@@ -143,26 +143,8 @@ export default function ResizableNav({
 
   return (
     <>
-      {/* 手机上标题左边那个 logo：点它滑出导航抽屉。桌面上 display:none，窄屏才露出来，
-          浮在页面标题左边（.admin-topbar，lib/adminMobile.ts）。原来是个带框的 ☰，2026-12-04 用户让换成 logo，
-          跟桌面收起侧栏时标题左边那个是同一个东西 */}
-      <div className="admin-topbar" style={{ display: "none" }}>
-        <button
-          type="button"
-          aria-label="打开导航"
-          aria-expanded={drawerOpen}
-          onClick={() => setDrawerOpen(true)}
-          style={{
-            border: "none",
-            background: "transparent",
-            padding: 0,
-            cursor: "pointer",
-            display: "flex",
-          }}
-        >
-          <EpbetaMark size={26} />
-        </button>
-      </div>
+      {/* 手机上原来标题左边有个 logo，点它滑出导航抽屉。2026-12-05 用户让去掉：从屏幕最左边往右滑就能拉出来（useEdgeDrawer），
+          标题直接贴左边，省出一个图标的位置 */}
       <div
         ref={backdropRef}
         className="admin-nav-backdrop"
