@@ -161,7 +161,8 @@ export default function MobileNewOrderSheet({
         <div style={{ fontSize: 19, fontWeight: 600 }}>新建订单</div>
 
         <Field label="客人（昵称）">
-          <input name="customer_name" value={name} onChange={(e) => setName(e.target.value)} style={input} autoComplete="off" />
+          {/* 名字和备注都不受控（defaultValue）：React 往框里回写值会把 iPhone 拼音输入打断，拼音上不了屏（2026-12-05） */}
+          <input name="customer_name" defaultValue="" onChange={(e) => setName(e.target.value)} style={input} autoComplete="off" />
         </Field>
         <Field label="地点">
           <MobileLocationInput value={location} onChange={setLocation} style={input} />
@@ -221,7 +222,7 @@ export default function MobileNewOrderSheet({
           />
         </Field>
         <Field label="备注">
-          <textarea name="note" value={note} onChange={(e) => setNote(e.target.value)} rows={2} style={{ ...input, resize: "vertical" }} />
+          <textarea name="note" defaultValue="" onChange={(e) => setNote(e.target.value)} rows={2} style={{ ...input, resize: "vertical" }} />
         </Field>
 
         <Field label="谁的客人">

@@ -40,6 +40,7 @@ export default function MobileOrderSheet({
   today,
   itemMode,
   dayPrices,
+  deleteAction,
   onClose,
 }: {
   orderId: string;
@@ -52,6 +53,7 @@ export default function MobileOrderSheet({
   /** 原来没总价、改了人数 / 日期时按默认单价算 */
   itemMode: ItemMode;
   dayPrices: DayPrices;
+  deleteAction: (formData: FormData) => Promise<void>;
   onClose: () => void;
 }) {
   const router = useRouter();
@@ -115,7 +117,70 @@ export default function MobileOrderSheet({
           onClose={onClose}
         />
         <AssignSection o={o} cards={cards} editor={editor} model={model} today={today} />
+        <DeleteSection orderId={orderId} deleteAction={deleteAction} onClose={onClose} />
       </div>
+    </div>
+  );
+}
+
+// 删单（2026-12-05 用户要的：手机上原来删不了）。放在面板最底下、跟别的按钮隔开 —— 删是最少用、最不能手滑的那个。
+// 真删库（配的资源、收款记录跟着级联删掉，lib/deleteOrder.ts），所以点两下：第一下变红写「再点一下确认删除」，
+// 3 秒内再点才删。不用 window.confirm（跟电脑版 DeleteOrderButton 同一个理由）。
+// 确认了就先关面板，删库在后台；删完只拉这一单（拉回来是「没了」，列表上就去掉），失败了提示
+function DeleteSection({
+  orderId,
+  deleteAction,
+  onClose,
+}: {
+  orderId: string;
+  deleteAction: (formData: FormData) => Promise<void>;
+  onClose: () => void;
+}) {
+  const router = useRouter();
+  const [armed, setArmed] = useState(false);
+  useEffect(() => {
+    if (!armed) return;
+    const t = setTimeout(() => setArmed(false), 3000);
+    return () => clearTimeout(t);
+  }, [armed]);
+
+  async function onClick() {
+    if (!armed) return setArmed(true);
+    onClose();
+    const fd = new FormData();
+    fd.set("order_id", orderId);
+    try {
+      await deleteAction(fd);
+      refetchOrRefresh({ orders: [orderId] }, () => router.refresh());
+    } catch {
+      alert("删除失败，请重试");
+    }
+  }
+
+  return (
+    <div style={{ marginTop: 24, paddingTop: 16, borderTop: "1px solid var(--border)" }}>
+      <button
+        type="button"
+        data-m-delete
+        onClick={onClick}
+        style={{
+          width: "100%",
+          height: 44,
+          borderRadius: 10,
+          fontSize: 16,
+          fontWeight: 500,
+          border: `1px solid ${armed ? "var(--danger)" : "var(--border)"}`,
+          background: armed ? "var(--danger)" : "transparent",
+          color: armed ? "var(--on-solid)" : "var(--danger)",
+        }}
+      >
+        {armed ? "再点一下确认删除" : "删除这单"}
+      </button>
+      {armed && (
+        <div style={{ fontSize: 12, color: "var(--text-muted)", textAlign: "center", marginTop: 6 }}>
+          配的资源、收款记录会一起删掉，不能撤销
+        </div>
+      )}
     </div>
   );
 }
@@ -396,8 +461,10 @@ function EditForm({
         <label style={{ flex: 1, minWidth: 0 }}>
           <div style={fieldLabel}>备注</div>
           {/* 平时跟总价框一样高（一行），字多了自己往下长（field-sizing:content），不用拖角 */}
+          {/* 不受控（defaultValue）：React 往框里回写值会把 iPhone 拼音输入打断 —— 拼音留在框里、候选词出不来
+              （2026-12-05 用户在主屏幕 App 里踩到的）。改了什么照样从 onChange 记下来 */}
           <textarea
-            value={note}
+            defaultValue={note}
             onChange={(e) => setNote(e.target.value)}
             rows={1}
             style={{ ...fieldInput, resize: "none", fieldSizing: "content", maxHeight: 120 } as React.CSSProperties}

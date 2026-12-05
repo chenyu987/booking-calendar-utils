@@ -41,7 +41,7 @@ export const TOKENS: Record<string, [string, string]> = {
   "warn": ["#a8620d", "#e3a961"],
   "link": ["#1c4e78", "#8ab8e6"],
   /** 开关（components/Switch.tsx）：照 iOS 的系统绿 / 关着的浅灰，白圆钮两边都是白的 */
-  "switch-on": ["#34c759", "#30d158"],
+  "switch-on": ["#b8690f", "#e3a961"], // 跟选中那天的橘黄（day-pick）一个色，2026-12-05 用户要「和谐统一」
   "switch-off": ["#e3e3e6", "#3a3d45"],
   "switch-knob": ["#ffffff", "#ffffff"],
   "peak": ["#5b3fa8", "#c0aef2"],

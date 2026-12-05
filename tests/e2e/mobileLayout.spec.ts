@@ -149,7 +149,7 @@ test.describe("手机窄屏", () => {
     await page.reload();
     await expect(page.locator("html[data-standalone]")).toHaveCount(1);
     await h1.waitFor();
-    expect((await h1.boundingBox())!.y - before).toBeGreaterThanOrEqual(40);
+    expect((await h1.boundingBox())!.y - before).toBeGreaterThanOrEqual(18);
     // 滚动时顶上不留一条钉住的空白（2026-12-05 用户嫌太大）
     expect(await page.evaluate(() => getComputedStyle(document.body, "::before").content)).toBe("none");
   });
@@ -268,13 +268,14 @@ test.describe("手机窄屏", () => {
       await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     }
     const top = (await panel.boundingBox())!.y;
-    // 只拖 40px：弹回去，面板还在
-    await drag(200, top + 12, top + 52);
+    // 只拖 20px、慢慢拖完停住：弹回去，面板还在
+    await drag(200, top + 12, top + 32);
+    await page.waitForTimeout(150);
     await page.waitForTimeout(400);
     await expect(sheet).toBeVisible();
     expect(await panel.evaluate((el) => (el as HTMLElement).style.transform)).toBe("");
-    // 拖 300px：收起
-    await drag(200, top + 12, top + 312);
+    // 拖 70px 就收起（2026-12-05 用户嫌原来要拖太远）
+    await drag(200, top + 12, top + 82);
     await expect(sheet).toHaveCount(0);
   });
 
@@ -407,7 +408,19 @@ test.describe("手机窄屏", () => {
     await expect(sheet).toHaveCount(0);
     await expect(page.locator("[data-m-order]").filter({ hasText: "手机零人" })).toContainText("$40");
 
-    await deleteOnDesktop(page, "手机零人");
+    // 手机上删单（2026-12-05）：详情最底下「删除这单」，点一下只是变红等确认，再点才删
+    await page.locator("[data-m-order]").filter({ hasText: "手机零人" }).click();
+    const del = page.locator("[data-m-sheet] [data-m-delete]");
+    await del.click();
+    await expect(del).toHaveText("再点一下确认删除");
+    await expect(page.locator("[data-m-order]").filter({ hasText: "手机零人" })).toHaveCount(1);
+    await del.click();
+    await expect(page.locator("[data-m-sheet]")).toHaveCount(0);
+    await expect(page.locator("[data-m-order]").filter({ hasText: "手机零人" })).toHaveCount(0);
+    // 真删了：刷新也没有
+    await page.reload();
+    await page.locator("[data-mobile-overview]").waitFor();
+    await expect(page.locator("[data-m-order]").filter({ hasText: "手机零人" })).toHaveCount(0);
   });
 
   for (const path of ["/admin/matches", "/admin/referrals"]) {

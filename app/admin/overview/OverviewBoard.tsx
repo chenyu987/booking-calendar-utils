@@ -142,7 +142,7 @@ export default function OverviewBoard({
   if (mobile) {
     // 手机上换一种排法（按天列表 + 底部详情），数据还是这一份模型。见 MobileOverview.tsx
     return (
-      <MobileOverview model={model} today={today} filters={filters} newOrder={newOrder} itemMode={params.itemMode} admins={params.admins} primaryAdminId={params.primaryAdminId} lastYearMatches={lastYearMatches} />
+      <MobileOverview model={model} today={today} filters={filters} newOrder={newOrder} itemMode={params.itemMode} admins={params.admins} primaryAdminId={params.primaryAdminId} lastYearMatches={lastYearMatches} deleteAction={instant.deleteAction} />
     );
   }
 

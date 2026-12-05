@@ -5,9 +5,9 @@ import ServiceWorker from "./ServiceWorker";
 import { MOBILE_BREAKPOINT } from "@/lib/adminMobile";
 
 // 从 iPhone 主屏幕打开时顶上空出多少（px），让开 iOS 26 状态栏下面那段模糊。
-// 实机截图量过：iOS 那段模糊从状态栏往下拖到四十出头像素就淡没了。42 + .admin-main 自己的 10px 内边距，
-// 标题那一行从 52px 起，字落在 56px 往下（2026-12-05 用户要「尽量往上靠、但不能糊」，原来 52 + 10 嫌空太多）
-const STANDALONE_TOP = 42;
+// 2026-12-05 两轮实机截图：42 时用户嫌还能再往上，拿一张标题行在 ~108pt 处、不糊的截图当目标，
+// 让上来 22px → 20 + .admin-main 自己的 10px 内边距，标题那一行从 30px 起（原来 52 + 10、42 + 10 都嫌空太多）
+const STANDALONE_TOP = 20;
 
 // 主屏幕打开时那几条让位的规则。两种认法都挂：媒体查询（安卓、manifest 写了 standalone 的）
 // 和 <html data-standalone>（下面 <head> 里的脚本按 navigator.standalone 设，iOS 靠这个）

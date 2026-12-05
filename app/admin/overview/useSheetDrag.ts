@@ -6,7 +6,8 @@ import { useEffect, useRef, type RefObject } from "react";
 //
 // - 面板内容滚到最顶上时往下拖才算「拖面板」，没到顶就是正常往回滚内容
 // - 竖着拖才算，横着滑（持有人踪迹那一行、日期框）不管
-// - 松手时拖过面板高度的四分之一（至少 90px），或者甩得快，就整块滑出去再关；不然弹回原位
+// - 松手时拖过 48px，或者往下一甩（拖过 10px 且松手前还在往下走），就整块滑出去再关；不然弹回原位
+//   （原来要拖过面板四分之一、至少 90px，2026-12-05 用户嫌路程长：「稍微往下滑一下就能收回去」）
 //
 // 命令式改了 DOM（transform / transition / 遮罩透明度）：松手弹回时撤掉，滑出去之后面板整个卸载，不留东西（CLAUDE.md）。
 // touchmove 要能 preventDefault（拖面板时别让页面跟着滚 / iOS 橡皮筋），所以自己挂原生监听、passive: false
@@ -23,9 +24,9 @@ export function useSheetDrag(
     if (!panel) return;
     let y0 = 0;
     let x0 = 0;
-    let t0 = 0;
     let lastY = 0;
     let lastT = 0;
+    let vel = 0; // 往下的速度，px/ms，按最近几次 touchmove 平滑
     let tracking = false;
     let dragging = false;
     let closing = false;
@@ -50,7 +51,8 @@ export function useSheetDrag(
       const t = e.touches[0];
       y0 = lastY = t.clientY;
       x0 = t.clientX;
-      t0 = lastT = e.timeStamp;
+      lastT = e.timeStamp;
+      vel = 0;
       // 内容没滚到顶：这一下是滚内容，不是拖面板
       tracking = panel.scrollTop <= 0;
       dragging = false;
@@ -69,16 +71,18 @@ export function useSheetDrag(
           tracking = false; // 往上推 = 滚内容
           return;
         }
-        if (dy < 8) return;
+        if (dy < 6) return;
         dragging = true;
         panel.style.transition = "none";
         // 拖面板的时候输入框别还挂着键盘
         (document.activeElement as HTMLElement | null)?.blur?.();
       }
       e.preventDefault();
+      const dt = e.timeStamp - lastT;
+      if (dt > 0) vel = vel * 0.4 + ((t.clientY - lastY) / dt) * 0.6;
       lastY = t.clientY;
       lastT = e.timeStamp;
-      setOffset(Math.max(0, dy - 8));
+      setOffset(Math.max(0, dy - 6));
     };
     const onEnd = (e: TouchEvent) => {
       if (!dragging) {
@@ -88,12 +92,11 @@ export function useSheetDrag(
       dragging = false;
       tracking = false;
       const t = e.changedTouches[0];
-      const dy = Math.max(0, (t?.clientY ?? lastY) - y0 - 8);
-      const dt = Math.max(1, e.timeStamp - lastT);
-      const v = ((t?.clientY ?? lastY) - lastY) / dt; // 最后一小段的速度，px/ms
-      const fast = v > 0.5 && e.timeStamp - t0 < 600;
+      const dy = Math.max(0, (t?.clientY ?? lastY) - y0 - 6);
+      // 松手前停住了（最后一次移动隔了 100ms 以上）不算甩
+      const flick = vel > 0.3 && e.timeStamp - lastT < 100;
       const ease = "transform .2s cubic-bezier(.2,.8,.2,1)";
-      if (dy > Math.max(90, panel.offsetHeight / 4) || (fast && dy > 30)) {
+      if (dy > 48 || (flick && dy > 10)) {
         closing = true;
         panel.style.transition = ease;
         panel.style.transform = "translateY(100%)";

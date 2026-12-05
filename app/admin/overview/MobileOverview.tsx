@@ -58,6 +58,7 @@ export default function MobileOverview({
   admins,
   primaryAdminId,
   lastYearMatches,
+  deleteAction,
 }: {
   model: OverviewModel;
   today: string;
@@ -69,6 +70,8 @@ export default function MobileOverview({
   primaryAdminId: string | null;
   /** 去年同期的单过的筛选（跟今年的单同一个，OverviewBoard 给） */
   lastYearMatches: (o: LastYearOrder) => boolean;
+  /** 删单（详情面板最底下那个按钮，跟电脑版分配浮动条「删除这单」同一个 Server Action） */
+  deleteAction: (formData: FormData) => Promise<void>;
   /** 筛选那一排（服务端画的；标题旁「筛选」按钮收起 / 展开它） */
   filters: React.ReactNode;
 }) {
@@ -331,9 +334,10 @@ export default function MobileOverview({
               onClick={() => pickDay(d)}
               style={{
                 flex: "0 0 auto",
-                width: 54,
-                padding: "6px 0",
-                borderRadius: 10,
+                // 2026-12-05 用户嫌大、要更圆：54 宽 / 圆角 10 → 48 宽 / 圆角 14，字跟着小一号
+                width: 48,
+                padding: "5px 0",
+                borderRadius: 14,
                 border: selected ? "1px solid var(--day-pick)" : "1px solid var(--border)",
                 background: selected ? "var(--day-pick)" : peak ? "var(--peak-bg)" : "var(--surface-2)",
                 color: selected ? "var(--on-day-pick)" : peak ? "var(--peak)" : isWeekend(d) ? "var(--warn)" : "var(--text)",
@@ -344,9 +348,9 @@ export default function MobileOverview({
                 outlineOffset: -3, // 跟粗细一样：整圈画在格子里面，不被横滑那条的边裁掉
               }}
             >
-              <div style={{ fontSize: 11, opacity: 0.85 }}>{weekday}</div>
-              <div style={{ fontSize: 15, fontWeight: 600 }}>{date}</div>
-              <div style={{ fontSize: 11, opacity: 0.85, minHeight: 14 }}>{info ? `${info.count}单` : ""}</div>
+              <div style={{ fontSize: 10.5, opacity: 0.85 }}>{weekday}</div>
+              <div style={{ fontSize: 14, fontWeight: 600 }}>{date}</div>
+              <div style={{ fontSize: 10.5, opacity: 0.85, minHeight: 13 }}>{info ? `${info.count}单` : ""}</div>
             </button>
           );
         })}
@@ -570,7 +574,7 @@ export default function MobileOverview({
         />
       )}
 
-      {openId && <MobileOrderSheet orderId={openId} model={model} admins={admins} primaryAdminId={primaryAdminId} today={today} itemMode={itemMode} dayPrices={newOrder.dayPrices} onClose={closeSheet} />}
+      {openId && <MobileOrderSheet orderId={openId} model={model} admins={admins} primaryAdminId={primaryAdminId} today={today} itemMode={itemMode} dayPrices={newOrder.dayPrices} deleteAction={deleteAction} onClose={closeSheet} />}
     </div>
   );
 }
