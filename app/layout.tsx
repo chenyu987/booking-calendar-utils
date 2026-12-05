@@ -4,8 +4,28 @@ import UpdateNotice from "./UpdateNotice";
 import ServiceWorker from "./ServiceWorker";
 import { MOBILE_BREAKPOINT } from "@/lib/adminMobile";
 
-// 从 iPhone 主屏幕打开时顶上空出多少（px），让开 iOS 26 状态栏下面那段模糊。照截图量的约 40pt
-const STANDALONE_TOP = 40;
+// 从 iPhone 主屏幕打开时顶上空出多少（px），让开 iOS 26 状态栏下面那段模糊。
+// 截图量出来模糊大约往下拖 40pt，留足余量取 52（「刚好够」换台手机就不够）
+const STANDALONE_TOP = 52;
+
+// 主屏幕打开时那几条让位的规则。两种认法都挂：媒体查询（安卓、manifest 写了 standalone 的）
+// 和 <html data-standalone>（下面 <head> 里的脚本按 navigator.standalone 设，iOS 靠这个）
+function standaloneCss() {
+  const rules = (p: string) =>
+    p + "body{padding-top:" + STANDALONE_TOP + "px}" +
+    p + ".admin-nav{padding-top:" + STANDALONE_TOP + "px!important}" +
+    p + ".top-pin{top:" + (STANDALONE_TOP + 8) + "px!important}" +
+    p + ".m-day-strip{top:" + STANDALONE_TOP + "px!important}" +
+    p + "#resource-panel[data-expanded]{top:" + STANDALONE_TOP + "px!important}" +
+    // 顶上那 STANDALONE_TOP 钉一块实底（页面底色）：往下滚时内容从它下面过、不从 iOS 那段模糊里穿过。
+    // 模糊盖在一整块同色上就看不出来了 —— 这是唯一能让它「消失」的办法（2026-12-05 用户还嫌糊）。
+    // 层级压过贴顶的日期条（5）、浮条（850），低于导航抽屉（1000+，抽屉自己让开了这一段）
+    p + "body::before{content:'';position:fixed;top:0;left:0;right:0;height:" + STANDALONE_TOP + "px;background:var(--bg);z-index:950;pointer-events:none}";
+  return (
+    "@media (display-mode: standalone) and (max-width:" + MOBILE_BREAKPOINT + "px){" + rules("") + "}" +
+    "@media (max-width:" + MOBILE_BREAKPOINT + "px){" + rules(":root[data-standalone] ") + "}"
+  );
+}
 
 export const metadata = {
   title: "Epbeta",
@@ -48,6 +68,8 @@ export default async function RootLayout(
       // 写在 body 上不传播。
       // color-scheme 交给 CSS 里的 :root 管（跟着主题走），这儿只留滑动那条
       style={{ overscrollBehaviorX: "none" }}
+      // <head> 里的脚本在水合之前给 <html> 加了 data-standalone，别报不匹配
+      suppressHydrationWarning
     >
       <head>
         {/* 藏掉 Chrome 给 <input list> 画的那个 ▾ 按钮：色块里那个地点名框只有
@@ -80,12 +102,19 @@ export default async function RootLayout(
               "input[type=date]::-webkit-calendar-picker-indicator{filter:var(--picker-filter,none)}" +
               ':root[data-theme="dark"]{--picker-filter:invert(1) opacity(.6)}' +
               "@media (prefers-color-scheme: dark){:root:not([data-theme=\"light\"]){--picker-filter:invert(1) opacity(.6)}}" +
-              // 从 iPhone 主屏幕打开（standalone）时，iOS 26 在状态栏下面再盖一段约 40pt 的淡出模糊，网站关不掉。
+              // 从 iPhone 主屏幕打开（standalone）时，iOS 26 在状态栏下面再盖一段淡出模糊，网站关不掉（WebKit bug 301994）。
               // 让开它：顶上空出 STANDALONE_TOP，标题从模糊区下面开始；往下滚时内容用过去被模糊是系统正常样子。
-              // 贴顶的东西（导航抽屉、分配浮动条这些 top-pin）跟着往下挪。浏览器里打开、Mac 上「添加到程序坞」都不命中
-              "@media (display-mode: standalone) and (max-width:" + MOBILE_BREAKPOINT + "px){body{padding-top:" + STANDALONE_TOP + "px}" +
-              ".admin-nav{padding-top:" + STANDALONE_TOP + "px!important}" +
-              ".top-pin{top:" + (STANDALONE_TOP + 8) + "px!important}}",
+              // 贴顶的东西（导航抽屉、分配浮动条这些 top-pin、手机排期总览的日期条）跟着往下挪。浏览器里打开、Mac 上「添加到程序坞」都不命中
+              standaloneCss(),
+          }}
+        />
+        {/* 认「从主屏幕打开」：iOS 上 display-mode 媒体查询不一定对得上（manifest 没写 display），
+            navigator.standalone 是 iOS 自己的、一定对。在 <head> 里同步跑，首屏就带上，不闪 */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "try{if(navigator.standalone||matchMedia('(display-mode: standalone)').matches)" +
+              "document.documentElement.setAttribute('data-standalone','')}catch(e){}",
           }}
         />
       </head>

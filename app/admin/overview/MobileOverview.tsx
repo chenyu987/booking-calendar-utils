@@ -333,9 +333,9 @@ export default function MobileOverview({
                 width: 54,
                 padding: "6px 0",
                 borderRadius: 10,
-                border: selected ? "1px solid var(--solid-bg)" : "1px solid var(--border)",
-                background: selected ? "var(--solid-bg)" : peak ? "var(--peak-bg)" : "var(--surface-2)",
-                color: selected ? "var(--on-solid)" : peak ? "var(--peak)" : isWeekend(d) ? "var(--warn)" : "var(--text)",
+                border: selected ? "1px solid var(--day-pick)" : "1px solid var(--border)",
+                background: selected ? "var(--day-pick)" : peak ? "var(--peak-bg)" : "var(--surface-2)",
+                color: selected ? "var(--on-day-pick)" : peak ? "var(--peak)" : isWeekend(d) ? "var(--warn)" : "var(--text)",
                 textAlign: "center",
                 position: "relative",
                 // 今天那格的外圈用周末字那个橙色、加粗到 3px（--warn，2026-12-02 用户要的：要一眼跳出来），原来是 2px 黑的

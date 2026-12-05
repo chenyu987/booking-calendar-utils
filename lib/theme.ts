@@ -45,6 +45,10 @@ export const TOKENS: Record<string, [string, string]> = {
   "switch-off": ["#e3e3e6", "#3a3d45"],
   "switch-knob": ["#ffffff", "#ffffff"],
   "peak": ["#5b3fa8", "#c0aef2"],
+  /** 手机排期总览日期条上选中的那天：实底橘黄，跟「今天」外圈、周末字同一个色系（2026-12-04 用户要的，原来是 solid-bg 黑 / 灰）。
+   *  暗色下橘黄偏浅，白字看不清，字用深色 */
+  "day-pick": ["#b8690f", "#e3a961"],
+  "on-day-pick": ["#ffffff", "#1d1404"],
 
   // —— 订单状态（bg / border / text 三件套）——
   // 待处理是**起点**，量最大，而且它本身不代表「有事要办」，所以底色要淡、

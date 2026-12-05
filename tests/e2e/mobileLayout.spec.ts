@@ -120,6 +120,46 @@ test.describe("手机窄屏", () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   });
 
+  // 选中的那天是实底橘黄（--day-pick），不是原来的黑 / 灰（2026-12-04 用户要的）
+  test("排期总览手机版：选中的日子是橘黄实底", async ({ page }) => {
+    await goto(page, "/admin/overview");
+    await page.locator("[data-mobile-overview]").waitFor();
+    const pill = page.locator(`[data-m-day="${orderDay(3)}"]`);
+    await pill.click();
+    const [bg, want] = await pill.evaluate((el) => {
+      const probe = document.createElement("div");
+      probe.style.background = "var(--day-pick)";
+      document.body.appendChild(probe);
+      const w = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      return [getComputedStyle(el).backgroundColor, w];
+    });
+    expect(want).not.toBe("rgba(0, 0, 0, 0)");
+    expect(bg).toBe(want);
+  });
+
+  // 从 iPhone 主屏幕打开（navigator.standalone）：iOS 26 在状态栏下面盖一段模糊，标题要让开它。
+  // 这里 display-mode 媒体查询不命中，专门盯「只靠 navigator.standalone 也认得出来」那条路
+  test("排期总览：从主屏幕打开时标题往下让开顶上那段模糊", async ({ page }) => {
+    await goto(page, "/admin/overview");
+    const h1 = page.locator(".admin-main h1").first();
+    await h1.waitFor();
+    const before = (await h1.boundingBox())!.y;
+    await page.addInitScript(() => Object.defineProperty(navigator, "standalone", { get: () => true }));
+    await page.reload();
+    await expect(page.locator("html[data-standalone]")).toHaveCount(1);
+    await h1.waitFor();
+    expect((await h1.boundingBox())!.y - before).toBeGreaterThanOrEqual(50);
+    // 顶上钉着一块实底（页面底色），往下滚时内容从它下面过，不从模糊里穿过
+    const cap = await page.evaluate(() => {
+      const st = getComputedStyle(document.body, "::before");
+      return { position: st.position, height: parseFloat(st.height), bg: st.backgroundColor, body: getComputedStyle(document.body).backgroundColor };
+    });
+    expect(cap.position).toBe("fixed");
+    expect(cap.height).toBeGreaterThanOrEqual(50);
+    expect(cap.bg).toBe(cap.body);
+  });
+
   // 左右滑切日期（2026-12-04）：左滑后一天、右滑前一天；竖着滚列表不能误触。
   // 走 CDP 的真触摸事件（Input.dispatchTouchEvent），跟手机上手指一样一路 touchstart → touchmove → touchend
   test("排期总览手机版：左右滑切前后一天（单子下面的空白处也行），竖着滑 / 日期条上 / 面板开着不换天", async ({ page }) => {
