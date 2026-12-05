@@ -64,8 +64,12 @@ export function useLastYearSummary(
 const sign = (n: number) => (n > 0 ? "+" : n < 0 ? "−" : "±");
 
 /** 差值怎么写、什么颜色：涨绿跌红（--ok / --danger），持平灰。去年是 0 没有百分比（pct 空串） */
-export function deltaView(d: Change, unit: "$" | "人") {
-  const abs = Math.abs(d.delta).toLocaleString();
+/** 不带千位逗号的数（手机小结用：格子窄，2026-12-05 用户说不要逗号也读得懂），小数最多两位 */
+export const plainNum = (n: number) => n.toLocaleString("en-US", { useGrouping: false, maximumFractionDigits: 2 });
+
+/** plain：不带千位逗号（手机） */
+export function deltaView(d: Change, unit: "$" | "人", plain = false) {
+  const abs = plain ? plainNum(Math.abs(d.delta)) : Math.abs(d.delta).toLocaleString();
   const dir = d.delta > 0 ? "up" : d.delta < 0 ? "down" : "flat";
   return {
     dir,

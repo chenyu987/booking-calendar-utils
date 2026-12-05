@@ -16,7 +16,11 @@ function standaloneCss() {
     p + "body{padding-top:" + STANDALONE_TOP + "px}" +
     p + ".admin-nav{padding-top:" + STANDALONE_TOP + "px!important}" +
     p + ".top-pin{top:" + (STANDALONE_TOP + 8) + "px!important}" +
-    p + "#resource-panel[data-expanded]{top:" + STANDALONE_TOP + "px!important}";
+    p + "#resource-panel[data-expanded]{top:" + STANDALONE_TOP + "px!important}" +
+    // 外壳本来 min-height:100vh，body 又多了上面这截 padding，加起来比屏幕高 STANDALONE_TOP：
+    // 单子少的时候页面也能往上推一截、停在模糊里（2026-12-05 用户截图）。减掉它，内容不满一屏就滑不动。
+    // 用 dvh：iOS 上 vh 可能比真看得见的那块高
+    p + ".admin-shell{min-height:calc(100dvh - " + STANDALONE_TOP + "px)!important}";
     // 2026-12-05 试过在顶上钉一块 52px 的实底，滚动时内容不从模糊里过 —— 用户嫌滚起来顶上空一大截。
     // 现在只在停着的时候让开：顶上留 52px，标题清楚；往下滚时内容从状态栏下面用过去、被系统模糊，
     // 跟 iPhone 自带的 App 一个样子。别再加回那块实底

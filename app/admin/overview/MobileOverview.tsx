@@ -16,7 +16,7 @@ import { change, daySummary, startingOn, type DayOrder, type Tally } from "@/lib
 import Switch from "@/components/Switch";
 import { lockAxis, neighborDay, swipeStep } from "@/lib/swipeDay";
 import { EDGE_PX } from "@/lib/edgeDrawer";
-import { deltaView, useLastYearSummary, type LastYearOrder } from "./lastYear";
+import { deltaView, plainNum, useLastYearSummary, type LastYearOrder } from "./lastYear";
 import MobileOrderSheet from "./MobileOrderSheet";
 import MobileNewOrderSheet from "./MobileNewOrderSheet";
 import type { DayPrices } from "@/lib/pricing";
@@ -419,7 +419,7 @@ export default function MobileOverview({
           style={{
             listStyle: "none",
             cursor: "pointer",
-            padding: "11px 14px",
+            padding: "11px 12px",
             // 一张 grid 两行：今年这天 / 去年同期这天（展开了才有）。单数、「·」、金额、几男几女各占一列，
             // 两行上下对得齐，「·」和「$」也对着（2026-12-02 用户要的）。差多少在后面，展开 / 收起的箭头在最右。
             // 列之间的空隙写在格子自己的 padding 上（单数和金额贴着「·」，金额和男女之间空一截）
@@ -436,7 +436,7 @@ export default function MobileOverview({
           </span>
           <span style={HEAD_DOT}>·</span>
           <span style={HEAD_AMOUNT}>
-            <b style={{ fontSize: 17 }}>${sum.day.amount.toLocaleString()}</b>
+            <b style={{ fontSize: 17 }}>${plainNum(sum.day.amount)}</b>
           </span>
           <span style={HEAD_PEOPLE}>
             男 <b>{sum.male}</b> 女 <b>{sum.female}</b>
@@ -492,7 +492,7 @@ export default function MobileOverview({
                     </span>
                     <span style={{ ...HEAD_LAST, ...HEAD_DOT }}>·</span>
                     <span data-last-year style={{ ...HEAD_LAST, ...HEAD_AMOUNT }}>
-                      ${ly.day.amount.toLocaleString()}
+                      ${plainNum(ly.day.amount)}
                     </span>
                   </>
                 )}
@@ -508,10 +508,11 @@ export default function MobileOverview({
               </>
             ))}
         </summary>
-        <div style={{ padding: "2px 14px 14px" }}>
-          {/* 三个框一样大（1fr），但每个至少放得下自己的内容（max-content）：375 宽的手机上
-              本季「$14,825 105单」比另外两格长，那格宽几像素，别的不变（2026-12-02 用户要的：一样大、上下对齐） */}
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(max-content, 1fr))", gap: 8 }}>
+        <div style={{ padding: "2px 12px 12px" }}>
+          {/* 三个框按内容自适应宽度（flex 1 1 auto）：数长的那格宽一点（2026-12-05 用户说大小不一样没关系，好看、别超出就行）。
+              原来是 grid minmax(max-content, 1fr)，本季数一长三格加起来比屏宽，最右那格被挤出去。
+              实在放不下时格子里「N单」折到下一行（AmountCount 的 flexWrap），格子本身不会伸出物品片 */}
+          <div style={{ display: "flex", gap: 6 }}>
             <SumTile label="本周" t={sum.weekToDate} prev={ly?.weekToDate} pending={pending} />
             <SumTile label="本月" t={sum.monthToDate} prev={ly?.monthToDate} pending={pending} />
             <SumTile label="本季" t={sum.seasonToDate} prev={ly?.seasonToDate} pending={pending} />
@@ -695,7 +696,7 @@ function OrderCard({
 function SumTile({ label, t, prev, pending }: { label: string; t: Tally; prev?: Tally; pending: string | null }) {
   const none = prev && prev.count === 0 && prev.amount === 0;
   return (
-    <div style={{ padding: "8px 9px", borderRadius: 11, background: "var(--surface)", border: "1px solid var(--border)" }}>
+    <div style={{ flex: "1 1 auto", padding: "8px 8px", borderRadius: 11, background: "var(--surface)", border: "1px solid var(--border)" }}>
       <div style={{ fontSize: 11, fontWeight: 500, color: "var(--text-muted)", marginBottom: 2 }}>{label}</div>
       {/* 金额在左、单数在右，今年和去年同期（灰字）两行的单数右对齐、上下对得齐（2026-12-02 用户要的）。
           不折行：放不下由外面那张 grid 把这一格撑宽（minmax(max-content, 1fr)） */}
@@ -733,8 +734,8 @@ function AmountCount({
   countSize?: number;
 }) {
   return (
-    <div style={{ ...style, display: "flex", alignItems: "baseline", columnGap: 4, whiteSpace: "nowrap" }}>
-      <span>${amount.toLocaleString()}</span>
+    <div style={{ ...style, display: "flex", flexWrap: "wrap", alignItems: "baseline", columnGap: 6, whiteSpace: "nowrap" }}>
+      <span>${plainNum(amount)}</span>
       <span style={{ marginLeft: "auto", fontSize: countSize, fontWeight: 400, ...(countColor ? { color: countColor } : {}) }}>
         {/* 跟日期条上一样写「12单」不带空格：一格才百来像素，省下的几像素让本季那格也放得下 */}
         {count}单
@@ -745,7 +746,7 @@ function AmountCount({
 
 /** 差多少：涨绿跌红（./lastYear.ts 的 deltaView，跟电脑版同一份） */
 function DeltaText({ d, unit, first, chip }: { d: ReturnType<typeof change>; unit: "$" | "人"; first?: boolean; chip?: boolean }) {
-  const v = deltaView(d, unit);
+  const v = deltaView(d, unit, true);
   // chip：带底色的小胶囊（涨绿底、跌红底），手机小结里用
   const chipStyle: React.CSSProperties | undefined =
     chip && v.dir !== "flat"

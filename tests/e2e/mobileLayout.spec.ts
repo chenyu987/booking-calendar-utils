@@ -152,6 +152,10 @@ test.describe("手机窄屏", () => {
     expect((await h1.boundingBox())!.y - before).toBeGreaterThanOrEqual(18);
     // 滚动时顶上不留一条钉住的空白（2026-12-05 用户嫌太大）
     expect(await page.evaluate(() => getComputedStyle(document.body, "::before").content)).toBe("none");
+    // 单子少、一屏放得下的时候页面滑不动：不能往上推一截停在模糊里（2026-12-05 用户截图，原来多出 STANDALONE_TOP 那一截）
+    await page.goto(`/admin/overview?day=${orderDay(3)}`);
+    await page.locator('[data-m-order="ord-main"]').waitFor();
+    expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(0);
   });
 
   // 左右滑切日期（2026-12-04）：左滑后一天、右滑前一天；竖着滚列表不能误触。
@@ -245,7 +249,8 @@ test.describe("手机窄屏", () => {
     await sum.locator("summary").click();
     // 标题第二行：单数、「·」、金额各占一格（跟上面今年那行对齐），所以分开找
     await expect(sum.locator("summary [data-last-year]").filter({ hasText: "1 单" })).toBeVisible();
-    await expect(sum.locator("summary [data-last-year]").filter({ hasText: "$100,000" })).toBeVisible();
+    // 手机上不带千位逗号（2026-12-05）
+    await expect(sum.locator("summary [data-last-year]").filter({ hasText: "$100000" })).toBeVisible();
     await expect(sum.locator('[data-delta="down"]').first()).toBeVisible();
     expect(asked).toBe(1);
   });
