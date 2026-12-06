@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
 import { accountHidden, buildOrderHolderText, findHolderEntry, stripAccount, type OrderHolderCard } from "@/lib/holderDoc";
-import { createHolderDocSource } from "@/lib/holderDocSource";
-import { googleDocsToken } from "@/lib/googleAccessToken";
+import { holderDoc } from "@/lib/holderDocServer";
 
 // 排期总览分配态：把持有人信息文档里的内容拿回来复制。两种问法：
 //   ?resource=<资源 id>&order=<单 id>  一个人那一段（点资源名 / 手机上的复制按钮）
@@ -16,11 +15,6 @@ import { googleDocsToken } from "@/lib/googleAccessToken";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const NO_STORE = { "Cache-Control": "no-store" };
-
-// 模块级：同一个服务器进程里所有请求共用这一份内存
-const holderEntries = createHolderDocSource(googleDocsToken, (url, init) =>
-  fetch(url, { ...init, cache: "no-store" }),
-);
 
 export async function GET(req: NextRequest) {
   const resourceId = req.nextUrl.searchParams.get("resource");
@@ -45,8 +39,8 @@ export async function GET(req: NextRequest) {
   const [q, o, doc] = await Promise.all([
     cardsQuery,
     orderQuery,
-    holderEntries().then(
-      (entries) => ({ entries, error: null }),
+    holderDoc().then(
+      (d) => ({ entries: d.entries, error: null }),
       (e) => ({ entries: null, error: e instanceof Error ? e.message : "读持有人文档失败" }),
     ),
   ]);

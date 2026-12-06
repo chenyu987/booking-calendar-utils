@@ -21,6 +21,18 @@ const overview = (qs = "") => `/admin/overview${qs}`;
  * 「当前身份」存在 cookie 里（lib/admins.ts 的 ADMIN_COOKIE）。没选身份时建单是灰的，
  * 所以默认带上 Admin1 —— 别的测试要验的不是这个。传 null = 模拟一台还没选过的电脑
  */
+/**
+ * 点一下真空白处（退出分配态 / 取消多选）：标题那一行的最左边。不能点标题正中 ——
+ * 浮动条、多选操作条是 fixed 居中贴顶的，条一变宽（比如多了「付款信息」按钮）就压在标题上
+ */
+async function clickBlank(page: Page) {
+  const box = (await page.getByRole("heading", { name: "排期总览" }).boundingBox())!;
+  const [x, y] = [box.x + 2, box.y + box.height / 2];
+  const hit = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.tagName ?? "?", [x, y] as [number, number]);
+  expect(hit, "挑的这个点不是空白，被别的东西挡住了").toBe("H1");
+  await page.mouse.click(x, y);
+}
+
 async function gotoOverview(page: Page, qs = "", admin: string | null = "admin-admin1") {
   if (admin) {
     await page.context().addCookies([{ name: "admin_id", value: admin, url: E2E_BASE }]);
@@ -261,7 +273,7 @@ test.describe("进出分配态全在浏览器里：不回服务端，当场完�
     });
     await block(page, SHORT_NAME).click();
     await editor(page, SHORT_NAME).locator('input[name="customer_name"]').fill("xhs改");
-    await page.locator("h1").click(); // 空白处
+    await clickBlank(page); // 空白处
     // 当场：存还在路上（拖着 3 秒），编辑框已经没了、色块已经是新名字
     await expect(editor(page, SHORT_NAME)).toHaveCount(0, { timeout: 500 });
     await expect(block(page, SHORT_NAME)).toContainText("xhs改", { timeout: 500 });
@@ -301,7 +313,7 @@ test.describe("进出分配态全在浏览器里：不回服务端，当场完�
     );
     await block(page, SHORT_NAME).click();
     await editor(page, SHORT_NAME).locator('input[name="customer_name"]').fill("存不上的名字");
-    await page.locator("h1").click();
+    await clickBlank(page);
     await expect(page.getByText("没存上：模拟：数据库出错")).toBeVisible();
     await expect(editor(page, SHORT_NAME).locator('input[name="customer_name"]')).toHaveValue("存不上的名字");
     // 底下那段普通态（藏着的）已经撤回原名
@@ -495,15 +507,7 @@ test.describe("多选改状态", () => {
       .click({ modifiers: ["ControlOrMeta"] });
     await expect(page.getByText(/已选 2 单/)).toBeVisible();
 
-    // 挑一个真空白的点：标题那一行的最左边。不能直接点标题正中 ——
-    // 多选操作条是 fixed 居中贴顶的，正好压在上面，点下去等于点了操作条
-    const box = (await page.getByRole("heading", { name: "排期总览" }).boundingBox())!;
-    const hit = await page.evaluate(
-      ([x, y]) => document.elementFromPoint(x, y)?.tagName ?? "?",
-      [box.x + 2, box.y + box.height / 2] as [number, number]
-    );
-    expect(hit, "挑的这个点不是空白，被别的东西挡住了").toBe("H1");
-    await page.mouse.click(box.x + 2, box.y + box.height / 2);
+    await clickBlank(page);
 
     // 原来空白处压根没人管：ClickOutsideDeselect 只在分配态里挂着，
     // 不在分配态的时候那批蓝框就一直赖着
@@ -1359,7 +1363,7 @@ test.describe("实时更新", () => {
     });
     const saved = page.waitForResponse((r) => r.url().includes("/admin/overview/save-field"));
     await editor.locator('input[name="location"]').fill("local");
-    await page.locator("h1").click(); // 空白处 = 退出并存
+    await clickBlank(page); // 空白处 = 退出并存
     await saved;
     await expect(seg).toContainText("local");
     await expect.poll(() => rows.length, { timeout: 5000 }).toBeGreaterThan(0);

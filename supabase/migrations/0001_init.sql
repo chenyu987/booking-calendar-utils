@@ -74,6 +74,10 @@ create table customers (
   -- 两头各自可空，空 = 这一头不设限，跟 resources 的有效期同一套约定
   referral_from date,
   referral_until date,
+  -- 这位客人固定用哪个收款账户（0037）：「信息」Google Doc 里那段的银行名，美元 / 加元各一个。
+  -- 账号不进库，每次从文档读；对不上（文档里删了 / 改名了）就重新分
+  pay_usd text,
+  pay_cad text,
   -- 成为客户的时间（人可能更早就以物主身份在库里了）
   created_at timestamptz not null default now(),
   -- 自己介绍自己拦在库层面。更长的环（A→B→A）check 表达不了，

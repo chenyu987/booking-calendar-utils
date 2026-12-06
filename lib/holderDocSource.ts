@@ -32,11 +32,19 @@ function failure(status: number): HolderDocError {
   );
 }
 
-export function createHolderDocSource(getToken: () => Promise<string>, doFetch: DocFetch) {
-  let cached: { version: string; entries: HolderEntry[] } | null = null;
-  let loading: { version: string; p: Promise<HolderEntry[]> } | null = null;
+/**
+ * @param parse 导出的纯文本怎么切。默认切成持有人一段段；排期总览实际用的那份（lib/holderDocServer.ts）
+ *   一次切出持有人和付款信息两样，共用同一份缓存 —— 分开读的话同一份文档要导出两遍，各等五六秒
+ */
+export function createHolderDocSource<T = HolderEntry[]>(
+  getToken: () => Promise<string>,
+  doFetch: DocFetch,
+  parse: (raw: string) => T = parseHolderDoc as unknown as (raw: string) => T,
+) {
+  let cached: { version: string; entries: T } | null = null;
+  let loading: { version: string; p: Promise<T> } | null = null;
 
-  return async function holderEntries(): Promise<HolderEntry[]> {
+  return async function holderEntries(): Promise<T> {
     const headers = { Authorization: `Bearer ${await getToken()}` };
     let version: string;
     try {
@@ -54,7 +62,7 @@ export function createHolderDocSource(getToken: () => Promise<string>, doFetch: 
     const p = (async () => {
       const r = await doFetch(`${FILE_URL}/export?mimeType=text/plain`, { headers });
       if (!r.ok) throw failure(r.status);
-      return parseHolderDoc(await r.text());
+      return parse(await r.text());
     })();
     loading = { version, p };
     try {

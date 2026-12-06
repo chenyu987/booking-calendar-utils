@@ -12,21 +12,24 @@ import { ErrorToast } from "./AssignActions";
 // 浏览器可能不认了 —— 那时内容已经在手上，就让人**再点一下**：第二下是新的点击、内容现成，直接写。
 // 现成的那份最多留 60 秒，过了就扔，别让账号密码在页面里一直挂着。
 
-type Reply = { name?: string; text?: string; error?: string };
+// 付款信息（usePaymentCopy.ts）也借这一份剪贴板逻辑：它的内容不是一个请求直接给的，所以 source 也能是个函数
+export type CopyReply = { name?: string; text?: string; error?: string; /** 成功后顶上那句，不给就是「已复制 X 的信息」 */ toast?: string };
+type Reply = CopyReply;
 export type HolderCopyPhase = "idle" | "busy" | "done" | "retry";
 
 const RETRY_TTL = 60_000;
 
 /**
- * @param query 问哪个：`resource=<资源 id>`（一个人）或 `order=<单 id>`（这单所有人）
+ * @param source 问哪个：`resource=<资源 id>`（一个人）或 `order=<单 id>`（这单所有人）；
+ *   或者一个自己去拿内容的函数（付款信息）
  * @param retryHint 写不进剪贴板、要人再点一下时顶上提示里怎么说（「再点一下名字」）；
  *   不给就不弹提示 —— 手机版的按钮自己会变成「再点一下复制」
  */
-export function useHolderCopy(query: string, fallbackName: string, retryHint?: string) {
+export function useHolderCopy(source: string | (() => Promise<CopyReply>), fallbackName: string, retryHint?: string) {
   const [phase, setPhase] = useState<HolderCopyPhase>("idle");
   const [ok, setOk] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const pending = useRef<{ text: string; name: string } | null>(null);
+  const pending = useRef<{ text: string; name: string; toast?: string } | null>(null);
   const timers = useRef<number[]>([]);
 
   // 撤销点：卸载时把计时器和手上那份内容都清掉
@@ -39,11 +42,11 @@ export function useHolderCopy(query: string, fallbackName: string, retryHint?: s
   );
   const later = (ms: number, f: () => void) => timers.current.push(window.setTimeout(f, ms));
 
-  const succeed = (name: string) => {
+  const succeed = (name: string, toast?: string) => {
     pending.current = null;
     setErr(null);
     setPhase("done");
-    setOk(`已复制 ${name} 的信息`);
+    setOk(toast ?? `已复制 ${name} 的信息`);
     later(2500, () => {
       setOk(null);
       setPhase((p) => (p === "done" ? "idle" : p));
@@ -59,16 +62,18 @@ export function useHolderCopy(query: string, fallbackName: string, retryHint?: s
     const ready = pending.current;
     if (phase === "retry" && ready) {
       navigator.clipboard.writeText(ready.text).then(
-        () => succeed(ready.name),
+        () => succeed(ready.name, ready.toast),
         () => setErr("还是没写进剪贴板，换个浏览器试试"),
       );
       return;
     }
 
     setPhase("busy");
-    const res = fetch(`/admin/holder-info?${query}`, { cache: "no-store" })
-      .then((r) => r.json() as Promise<Reply>)
-      .catch((): Reply => ({ error: "连不上服务器" }));
+    const res = (
+      typeof source === "string"
+        ? fetch(`/admin/holder-info?${source}`, { cache: "no-store" }).then((r) => r.json() as Promise<Reply>)
+        : source()
+    ).catch((): Reply => ({ error: "连不上服务器" }));
     const blob = res.then((j) => {
       if (!j.text) throw new Error(j.error ?? "没拿到");
       return new Blob([j.text], { type: "text/plain" });
@@ -86,10 +91,10 @@ export function useHolderCopy(query: string, fallbackName: string, retryHint?: s
     Promise.allSettled([res, copied]).then(([r, c]) => {
       const j: Reply = r.status === "fulfilled" ? r.value : {};
       const name = j.name ?? fallbackName;
-      if (c.status === "fulfilled") return succeed(name);
+      if (c.status === "fulfilled") return succeed(name, j.toast);
       if (j.text) {
         // 拿到了、写不进去：多半是等太久，浏览器不认这次点击了
-        pending.current = { text: j.text, name };
+        pending.current = { text: j.text, name, toast: j.toast };
         setPhase("retry");
         if (retryHint) setOk(`拿到了，剪贴板没写进去 —— ${retryHint}复制`);
         later(RETRY_TTL, () => {

@@ -8,6 +8,7 @@ import type { Admin } from "@/lib/admins";
 import type { DropOption } from "@/lib/dropPerson";
 import MoreMenu from "./MoreMenu";
 import { useHolderCopy, Icon, ICON_COPY, ICON_CHECK } from "./useHolderCopy";
+import { loadPaymentCopy } from "./paymentCopy";
 
 /**
  * 分配模式的浮动操作条。
@@ -153,6 +154,9 @@ export default function AssigningBar({
       {/* 一键复制这单所有人的持有人信息（男1: … 女1: …）。配完资源就要发给客户，常用，所以放条上不收进「⋯」 */}
       <CopyAllButton orderId={orderId} />
 
+      {/* 复制让客人付钱的那段（一个客人固定一个账户；paymentCopy.ts）。没分配也有：常常是先收钱再分配（2026-12-06 用户要的） */}
+      <CopyPaymentButton orderId={orderId} />
+
       {/* 不常用的快捷操作收在「⋯」里（2026-11-17 加的，第一项是少几个人），别再往条上平铺 */}
       {onDropPerson && <MoreMenu options={dropOptions} party={party} amount={amount} onPick={onDropPerson} />}
 
@@ -222,6 +226,43 @@ function CopyAllButton({ orderId }: { orderId: string }) {
       >
         {phase === "busy" ? "…" : <Icon d={phase === "done" ? ICON_CHECK : ICON_COPY} size={13} />}
         {phase === "busy" ? null : "复制全部"}
+      </button>
+      {toasts}
+    </>
+  );
+}
+
+function CopyPaymentButton({ orderId }: { orderId: string }) {
+  const { phase, copy, toasts } = useHolderCopy(() => loadPaymentCopy(orderId), "付款信息", "再点一下付款信息按钮");
+  return (
+    <>
+      <button
+        type="button"
+        onClick={copy}
+        disabled={phase === "busy"}
+        aria-label="复制付款信息"
+        title={phase === "retry" ? "再点一下复制" : "复制让客人付钱的那段（账户轮着给，同一单固定一个）"}
+        style={{
+          // 跟「复制全部」一个样子；宽度写死，状态变了条上别的东西不挪
+          width: 76,
+          flexShrink: 0,
+          display: "inline-flex",
+          alignItems: "center",
+          justifyContent: "center",
+          gap: 4,
+          padding: "2px 0",
+          border: `1px solid ${phase === "retry" ? "var(--warn)" : "rgba(255,255,255,0.5)"}`,
+          borderRadius: 4,
+          background: "transparent",
+          color: "var(--on-solid)",
+          fontSize: 12,
+          lineHeight: 1.4,
+          whiteSpace: "nowrap",
+          cursor: phase === "busy" ? "progress" : "pointer",
+        }}
+      >
+        {phase === "busy" ? "…" : <Icon d={phase === "done" ? ICON_CHECK : ICON_COPY} size={13} />}
+        {phase === "busy" ? null : "付款信息"}
       </button>
       {toasts}
     </>

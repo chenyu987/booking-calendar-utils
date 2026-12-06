@@ -1,6 +1,7 @@
 "use client";
 
 import { useHolderCopy, Icon, ICON_COPY, ICON_CHECK, ICON_X } from "./useHolderCopy";
+import { loadPaymentCopy } from "./paymentCopy";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSheetDrag } from "./useSheetDrag";
 import { useRouter } from "next/navigation";
@@ -565,12 +566,12 @@ function AssignSection({
         <span style={{ fontSize: 14, color: need.isComplete ? "var(--ok)" : "var(--warn)", fontWeight: 500 }}>
           {need.isComplete ? "✓ 已配齐" : formatNeed(need)}
         </span>
-        {/* 一键复制这单所有人（男1 / 女1 …），配了资源才有 */}
-        {cards.length > 0 && (
-          <span style={{ marginLeft: "auto", alignSelf: "center" }}>
-            <HolderCopyAllButton orderId={o.id} />
-          </span>
-        )}
+        <span style={{ marginLeft: "auto", alignSelf: "center", display: "inline-flex", gap: 6 }}>
+          {/* 复制让客人付钱的那段（一个客人固定一个账户；paymentCopy.ts）。没分配也有：常常是先收钱再分配 */}
+          <PaymentCopyButton orderId={o.id} />
+          {/* 一键复制这单所有人（男1 / 女1 …），配了资源才有 */}
+          {cards.length > 0 && <HolderCopyAllButton orderId={o.id} />}
+        </span>
       </div>
 
       {cards.length > 0 && (
@@ -836,6 +837,41 @@ const ICON_BTN: React.CSSProperties = {
   fontSize: 14,
   lineHeight: 1,
 };
+/** 手机版：复制付款信息。跟电脑版浮动条上那个同一份（paymentCopy.ts） */
+function PaymentCopyButton({ orderId }: { orderId: string }) {
+  const { phase, copy, toasts } = useHolderCopy(() => loadPaymentCopy(orderId), "付款信息", "再点一下付款信息");
+  return (
+    <>
+      <button
+        type="button"
+        aria-label="复制付款信息"
+        title={phase === "retry" ? "再点一下复制" : "复制付款信息"}
+        onClick={copy}
+        disabled={phase === "busy"}
+        style={{
+          height: 32,
+          width: 92,
+          padding: 0,
+          borderRadius: 8,
+          display: "inline-flex",
+          alignItems: "center",
+          justifyContent: "center",
+          gap: 4,
+          fontSize: 13,
+          whiteSpace: "nowrap",
+          border: `1px solid ${phase === "retry" ? "var(--warn)" : "var(--border-strong)"}`,
+          background: "var(--surface)",
+          color: phase === "done" ? "var(--ok)" : phase === "retry" ? "var(--warn)" : "var(--text)",
+        }}
+      >
+        {phase === "busy" ? "…" : <Icon d={phase === "done" ? ICON_CHECK : ICON_COPY} size={16} />}
+        {phase === "busy" ? null : "付款信息"}
+      </button>
+      {toasts}
+    </>
+  );
+}
+
 /** 手机版：复制这单所有人（男1: … 女1: …）。逻辑同上，问的是整单 */
 function HolderCopyAllButton({ orderId }: { orderId: string }) {
   const { phase, copy, toasts } = useHolderCopy(`order=${encodeURIComponent(orderId)}`, "这单所有人", "再点一下复制全部");
