@@ -28,19 +28,6 @@ export function resolveTimelineStart(
   return isIsoDate(explicit) ? explicit : fallback;
 }
 
-/** 起点定死之后，这些单子整个落在起点之前，界面上一条都看不见 */
-export function ordersBeforeStart<T extends { demand_days?: string[] | null }>(
-  orders: T[],
-  start: string
-): T[] {
-  if (!isIsoDate(start)) return [];
-  // 只要有一天在起点当天或之后就还看得见，不算「被挡住」
-  return orders.filter((o) => {
-    const days = o.demand_days ?? [];
-    return days.length > 0 && days.every((d) => d < start);
-  });
-}
-
 // 日历到哪天结束。
 //
 // 默认是「最晚的单子和今天里靠后的那个」再往后留出一整段空白（给拖拽建新单用）。

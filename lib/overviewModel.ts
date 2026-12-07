@@ -13,7 +13,7 @@ import { orderInItemMode, resourceInItemMode, type ItemMode } from "@/lib/itemMo
 import { dateRangeToArray, contiguousRuns } from "@/lib/dates";
 import { EXTRA_LANES } from "@/lib/bandDays";
 import { shortHolderNames } from "@/lib/holderName";
-import { resolveTimelineStart, ordersBeforeStart, resolveTimelineEnd } from "@/lib/timelineStart";
+import { resolveTimelineStart, resolveTimelineEnd } from "@/lib/timelineStart";
 import type { ResourceUse } from "@/lib/previousUse";
 import { findClashes, indexClashes, clashKey } from "@/lib/doubleBooking";
 import { effectiveAdminId, frameColor, frameInnerColor, orderFrame } from "@/lib/orderFrame";
@@ -287,9 +287,6 @@ export function buildOverview(raw: OverviewRaw, p: OverviewParams) {
     if (explicitEnd) timeline = dateRangeToArray(start, explicitEnd);
   }
 
-  // 起点定在中间的时候，整单落在起点之前的就看不见了。数出来告诉人
-  const hiddenBeforeStart = timeline.length > 0 ? ordersBeforeStart(withDays as any[], timeline[0]).length : 0;
-
   // 库里已经存在的「同一个资源同一天配给两单」，照样查一遍标红
   const clashIndex = indexClashes(findClashes(usesByResource));
   const orderNameById = new Map<string, string>(
@@ -534,7 +531,6 @@ export function buildOverview(raw: OverviewRaw, p: OverviewParams) {
     assignHistory,
     withDays,
     timeline,
-    hiddenBeforeStart,
     bands,
     stats,
     panelOrders,

@@ -125,7 +125,7 @@ export default function OverviewBoard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [raw, JSON.stringify(params), filterKey]
   );
-  const { noteByDay, timeline, bands, hiddenBeforeStart, stats, instantEditors } = model;
+  const { noteByDay, timeline, bands, stats, instantEditors } = model;
   const { season, isCurrentSeason, today } = params;
   // 地址栏上 ?assign= 的那单（不在这季 / 被筛掉了就当没有）
   const assigningId = serverAssigningId && model.panelOrders[serverAssigningId] ? serverAssigningId : null;
@@ -196,18 +196,6 @@ export default function OverviewBoard({
               highlight={stats.weekNotFullyAssigned > 0}
             />
             {filters}
-        {/* 有单子被挡在起点前面就说一声，并给一条改设置的路。
-            悄悄少几个单子，比日历难看多了 */}
-        {/* 设置是侧边栏里的弹框，不是页面（/admin/settings 只剩一条数据接口，
-            链过去打开的是一段 JSON），所以这里只给文字提示，不给链接 */}
-        {hiddenBeforeStart > 0 && (
-          <span
-            style={{ fontSize: 12, color: "var(--warn)", whiteSpace: "nowrap" }}
-            title="在侧边栏「设置」里改起始日期"
-          >
-            起始日期之前还有 {hiddenBeforeStart} 单没显示
-          </span>
-        )}
 
             {legend}
           </>

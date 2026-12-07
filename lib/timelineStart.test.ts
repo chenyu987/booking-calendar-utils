@@ -2,7 +2,6 @@ import { describe, it, expect } from "vitest";
 import {
   isIsoDate,
   resolveTimelineStart,
-  ordersBeforeStart,
   resolveTimelineEnd,
 } from "./timelineStart";
 
@@ -38,31 +37,6 @@ describe("resolveTimelineStart", () => {
     expect(resolveTimelineStart(undefined, "2026-08-31")).toBe("2026-08-31");
     expect(resolveTimelineStart("", "2026-08-31")).toBe("2026-08-31");
     expect(resolveTimelineStart("2026-02-31", "2026-08-31")).toBe("2026-08-31");
-  });
-});
-
-describe("ordersBeforeStart", () => {
-  const orders = [
-    { id: "a", demand_days: ["2026-09-01", "2026-09-02"] },
-    { id: "b", demand_days: ["2026-12-05"] },
-    { id: "c", demand_days: ["2026-11-30", "2026-12-01"] }, // 跨着起点
-    { id: "d", demand_days: [] },
-  ];
-
-  it("整单都在起点之前的才算被挡住", () => {
-    expect(ordersBeforeStart(orders, "2026-12-01").map((o) => o.id)).toEqual(["a"]);
-  });
-
-  it("跨着起点的还看得见，不算被挡住", () => {
-    expect(ordersBeforeStart(orders, "2026-12-01").map((o) => o.id)).not.toContain("c");
-  });
-
-  it("没有日期的单子本来就不在日历上，不算被这个挡住", () => {
-    expect(ordersBeforeStart(orders, "2027-01-01").map((o) => o.id)).not.toContain("d");
-  });
-
-  it("起点填坏了就当没设，谁也没被挡", () => {
-    expect(ordersBeforeStart(orders, "乱写")).toEqual([]);
   });
 });
 
