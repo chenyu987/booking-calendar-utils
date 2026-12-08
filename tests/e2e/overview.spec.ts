@@ -544,7 +544,7 @@ test.describe("建单弹窗的人数框", () => {
   // parseCount 注释。表现是：清不空、而且「01」擦不掉。
   async function openPopup(page: import("@playwright/test").Page, admin: string | null = "admin-admin1") {
     await gotoOverview(page, "", admin);
-    const grid = page.locator('[title="拖动选日期，双击建新单"]').first();
+    const grid = page.locator("[data-new-order-grid]").first();
     const box = (await grid.boundingBox())!;
     const vw = page.viewportSize()!.width;
     // 日历是横着滚的，这一段的 box.x 往往是负的（左边已经滚出去了），
@@ -689,7 +689,7 @@ test.describe("建单弹窗的人数框", () => {
     const cookies = await page.context().cookies();
     expect(cookies.find((c) => c.name === "admin_id")?.value).toBe("admin-admin2");
 
-    const grid = page.locator('[title="拖动选日期，双击建新单"]').first();
+    const grid = page.locator("[data-new-order-grid]").first();
     const box = (await grid.boundingBox())!;
     const vw = page.viewportSize()!.width;
     await page.mouse.dblclick((Math.max(box.x, 0) + Math.min(box.x + box.width, vw)) / 2, box.y + box.height - 20);
@@ -1186,7 +1186,7 @@ test.describe("复制 / 粘贴一单（像 Excel）", () => {
     await expect.poll(() => editor.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe("dashed");
 
     // 鼠标挪到这一带最下面的空泳道，不点，直接 Ctrl+V
-    const grid = page.locator('[title="拖动选日期，双击建新单"]').first();
+    const grid = page.locator("[data-new-order-grid]").first();
     const box = (await grid.boundingBox())!;
     const vw = page.viewportSize()!.width;
     await page.mouse.move((Math.max(box.x, 0) + Math.min(box.x + box.width, vw)) / 2, box.y + box.height - 20);
@@ -1229,7 +1229,7 @@ test.describe("复制 / 粘贴一单（像 Excel）", () => {
     await page.keyboard.press("Control+x");
     await expect.poll(() => src.evaluate((el) => getComputedStyle(el).opacity)).toBe("0.5");
 
-    const grid = page.locator('[title="拖动选日期，双击建新单"]').first();
+    const grid = page.locator("[data-new-order-grid]").first();
     const box = (await grid.boundingBox())!;
     const vw = page.viewportSize()!.width;
     await page.mouse.move((Math.max(box.x, 0) + Math.min(box.x + box.width, vw)) / 2, box.y + box.height - 20);
@@ -1301,6 +1301,50 @@ test.describe("实时更新", () => {
     // Esc 撤销，不留东西
     await input.press("Escape");
     await expect(input).toHaveCount(0);
+  });
+
+  test("分配态：中文输入法上屏的回车，浮动条备注框和编辑框里都不存、不退出（app/ImeEnterGuard.tsx）", async ({ page }) => {
+    await gotoOverview(page);
+    await page.locator(`a[data-order-id="${SHORT_NAME}"][data-edit-seg]`).first().click();
+    const editor = page.locator(`[data-assign-editor="${SHORT_NAME}"]`);
+    await editor.waitFor();
+    const saves: string[] = [];
+    page.on("request", (r) => {
+      if (r.url().includes("/admin/overview/save-field")) saves.push(r.postData() ?? "");
+    });
+
+    // 1. 编辑框里的名字：回车本来是提交表单 = 存了退出。Safari 上屏时 keydown 之后浏览器还会自己提交一次，
+    //    造出来的 keydown 不带默认行为，所以紧跟着手动 requestSubmit 模拟那一下
+    const name = editor.locator('input[name="customer_name"]');
+    await name.fill("拼音abc");
+    await name.evaluate((el: HTMLInputElement) => {
+      el.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", keyCode: 229, isComposing: false, bubbles: true, cancelable: true }));
+      el.form!.requestSubmit();
+    });
+    await page.waitForTimeout(400);
+    await expect(editor).toHaveCount(1);
+    await expect(name).toHaveValue("拼音abc");
+    expect(saves).toEqual([]);
+
+    // 2. 浮动条上的备注框（这单没备注才有它）：回车本来是「存 + 失焦」。放在后面测：
+    //    它失焦就会存（设计如此），先测它再去点名字框，会存一次、编辑框重挂
+    const note = page.locator('[data-assign-bar] input[name="note"], input[name="note"][placeholder="备注"]').first();
+    await note.fill("abc");
+    await note.evaluate((el) => {
+      el.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", keyCode: 229, isComposing: true, bubbles: true, cancelable: true }));
+      el.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", keyCode: 229, isComposing: false, bubbles: true, cancelable: true }));
+    });
+    await page.waitForTimeout(300);
+    await expect(note).toBeFocused();
+    await expect(note).toHaveValue("abc");
+    expect(saves).toEqual([]);
+
+    // 普通回车照旧：备注框回车 = 存
+    const saved = page.waitForRequest((r) => r.url().includes("/admin/overview/save-field"));
+    await note.press("Enter");
+    expect(JSON.parse((await saved).postData() ?? "{}")).toMatchObject({ note: "abc" });
+    // 改回去
+    await page.request.post("/admin/overview/save-field", { data: { order_id: SHORT_NAME, note: "" } });
   });
 
   test("别人挪了一单：广播一到，这一单就挪过去了，不整页重新渲染", async ({ page }) => {
@@ -1381,7 +1425,7 @@ test.describe("实时更新", () => {
     page.on("request", (r) => {
       if (isPageDataRequest(r)) rsc.push(r.url());
     });
-    const grid = page.locator('[title="拖动选日期，双击建新单"]').first();
+    const grid = page.locator("[data-new-order-grid]").first();
     const box = (await grid.boundingBox())!;
     const vw = page.viewportSize()!.width;
     await page.mouse.dblclick((Math.max(box.x, 0) + Math.min(box.x + box.width, vw)) / 2, box.y + box.height - 20);

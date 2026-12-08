@@ -468,7 +468,9 @@ export default function NewOrderSelector({
         zIndex: 0,
         cursor: "crosshair",
       }}
-      title="拖动选日期，双击建新单"
+      // 不挂原生 title：鼠标在空白处一停就冒出「拖动选日期，双击建新单」，天天用的人不需要（2026-12-08 用户说不要）。
+      // 浏览器测试靠这个属性找空白格子
+      data-new-order-grid
     >
       {failed &&
         createPortal(

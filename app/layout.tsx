@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { themeCss, accentCss, accentScript, parseTheme, THEME_COOKIE, TOKENS } from "@/lib/theme";
 import UpdateNotice from "./UpdateNotice";
 import ServiceWorker from "./ServiceWorker";
+import ImeEnterGuard from "./ImeEnterGuard";
 import { MOBILE_BREAKPOINT } from "@/lib/adminMobile";
 
 // 从 iPhone 主屏幕打开时顶上空出多少（px），让开 iOS 26 状态栏下面那段模糊。
@@ -138,6 +139,8 @@ export default async function RootLayout(
         <UpdateNotice />
         {/* 能「安装成应用」+ 断网时的离线页（public/sw.js） */}
         <ServiceWorker />
+        {/* 中文输入法选字时按的回车不算回车：全站一处拦（ImeEnterGuard.tsx），别再每个输入框各补一遍 */}
+        <ImeEnterGuard />
       </body>
     </html>
   );
