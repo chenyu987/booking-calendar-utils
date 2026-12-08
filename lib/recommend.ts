@@ -290,3 +290,22 @@ export function explain(s: Scored): string {
     .map((x) => (x.points === 0 ? x.label : `${x.points > 0 ? "+" : ""}${x.points} ${x.label}`))
     .join("\n");
 }
+
+/**
+ * ★★：这个客人以前就租过这个资源（repeat-customer 那条信号）。资源清单上画两颗星、排序往最前提，
+ * 都看这一个判断，别在界面里再写一遍 `signals.some(...)`
+ */
+export function isTwoStar(s: Scored | undefined | null): boolean {
+  return Boolean(s?.signals.some((x) => x.code === "repeat-customer"));
+}
+
+/**
+ * 资源清单分配时的顺序：★★ 的挪到最前面（2026-12-08 用户要的），其余**原样不动**
+ * （外面已经按选中的排序方式 —— 默认年龄 —— 排好了）。几张 ★★ 之间也保持原来的先后。
+ * 只挪 ★★：一颗星是「最近一次去的同一片区域」，大半张都能沾上，往上提等于把年龄顺序打乱
+ */
+export function twoStarFirst<T>(list: T[], twoStar: (x: T) => boolean): T[] {
+  const top = list.filter(twoStar);
+  if (top.length === 0) return list;
+  return [...top, ...list.filter((x) => !twoStar(x))];
+}

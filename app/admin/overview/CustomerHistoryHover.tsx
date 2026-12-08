@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { CustomerHistory } from "@/lib/customerHistory";
 
-// 排期总览普通态色块：鼠标停在客人名字上，浮出这个人以前（和以后）的单子、当时配的是谁的资源。
+// 排期总览色块（普通态和分配态都挂）：鼠标停在客人名字上，浮出这个人以前（和以后）的单子、当时配的是谁的资源。
 //
 // 数据是悬停时现拿的（customer-history 路由）：总览一次只读一季，历史在别的季里；
 // 往整季那批数据里给每单塞一份历史，一千八百单绝大多数永远没人看。
@@ -19,7 +19,8 @@ const MAX_ENTRIES = 12;
 
 const cache = new Map<string, { at: number; p: Promise<CustomerHistory> }>();
 
-function load(customerId: string, orderId: string): Promise<CustomerHistory> {
+/** 手机长按弹窗（MobileCustomerHistorySheet）也用这一份，共用缓存 */
+export function loadCustomerHistory(customerId: string, orderId: string): Promise<CustomerHistory> {
   const key = `${customerId}:${orderId}`;
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < CACHE_MS) return hit.p;
@@ -44,10 +45,13 @@ export default function CustomerHistoryHover({
   customerId,
   orderId,
   children,
+  style,
 }: {
   customerId: string | null | undefined;
   orderId: string;
   children: React.ReactNode;
+  /** 普通态不传（不带样式的 span）；分配态包的是 flex 里的输入框，要让 span 接着当 flex 项 */
+  style?: React.CSSProperties;
 }) {
   const ref = useRef<HTMLSpanElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -70,7 +74,7 @@ export default function CustomerHistoryHover({
       if (!el) return;
       setAnchor(el.getBoundingClientRect());
       setState({ kind: "loading" });
-      load(customerId, orderId).then(
+      loadCustomerHistory(customerId, orderId).then(
         (data) => setState({ kind: "ok", data }),
         (e) => setState({ kind: "error", message: String(e?.message ?? e) })
       );
@@ -81,6 +85,7 @@ export default function CustomerHistoryHover({
     <span
       ref={ref}
       data-customer-history="1"
+      style={style}
       title=""
       onMouseEnter={open}
       onMouseLeave={close}

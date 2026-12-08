@@ -441,7 +441,7 @@ export function buildOverview(raw: OverviewRaw, p: OverviewParams) {
             resizable: runFullyInBand
               ? { runStart: run[0], runEnd: run[run.length - 1], startIndex: start, length: seg.length, laneRow: bandLane + 2 }
               : null,
-            title: blockTitle,
+            customerId: o.customer_id ?? null,
             customerName: displayName(o.customers, ""),
             location: o.location ?? "",
             locationHint,

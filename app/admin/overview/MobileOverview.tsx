@@ -19,6 +19,7 @@ import { EDGE_PX } from "@/lib/edgeDrawer";
 import { deltaView, plainNum, useLastYearSummary, type LastYearOrder } from "./lastYear";
 import MobileOrderSheet from "./MobileOrderSheet";
 import MobileNewOrderSheet from "./MobileNewOrderSheet";
+import MobileCustomerHistorySheet from "./MobileCustomerHistorySheet";
 import type { DayPrices } from "@/lib/pricing";
 import type { ItemMode } from "@/lib/itemMode";
 import type { Admin } from "@/lib/admins";
@@ -285,6 +286,9 @@ export default function MobileOverview({
 
   // 点开的那一单（底部详情面板）
   const [openId, setOpenId] = useState<string | null>(null);
+  // 长按看历史的那一单（MobileCustomerHistorySheet）。单子被筛掉 / 删了就是 undefined，弹窗跟着没了
+  const [historyId, setHistoryId] = useState<string | null>(null);
+  const historyOrder: any = historyId ? (model.withDays as any[]).find((x) => x.id === historyId && x.customer_id) : undefined;
   const closeSheet = useCallback(() => setOpenId(null), []);
   const [creating, setCreating] = useState(false);
   sheetOpenRef.current = !!openId || creating;
@@ -540,6 +544,7 @@ export default function MobileOverview({
             admins={admins}
             primaryAdminId={primaryAdminId}
             onOpen={() => setOpenId(o.id)}
+            onLongPress={() => setHistoryId(o.id)}
           />
         ))}
       </div>
@@ -588,6 +593,20 @@ export default function MobileOverview({
         />
       )}
 
+      {historyOrder && (
+        <MobileCustomerHistorySheet
+          customerId={historyOrder.customer_id}
+          orderId={historyOrder.id}
+          name={displayName(historyOrder.customers)}
+          current={`${formatDayRanges([...(historyOrder.demand_days as string[])].sort())} ${historyOrder.location ?? ""} · ${formatParty(historyOrder.male_count, historyOrder.female_count)}`}
+          onClose={() => setHistoryId(null)}
+          onOpenOrder={() => {
+            setHistoryId(null);
+            setOpenId(historyOrder.id);
+          }}
+        />
+      )}
+
       {openId && <MobileOrderSheet orderId={openId} model={model} admins={admins} primaryAdminId={primaryAdminId} today={today} itemMode={itemMode} dayPrices={newOrder.dayPrices} deleteAction={deleteAction} onClose={closeSheet} />}
     </div>
   );
@@ -601,6 +620,7 @@ function OrderCard({
   admins,
   primaryAdminId,
   onOpen,
+  onLongPress,
 }: {
   o: any;
   day: string;
@@ -609,7 +629,10 @@ function OrderCard({
   admins: Admin[];
   primaryAdminId: string | null;
   onOpen: () => void;
+  /** 长按：看这个客人以前的单子（MobileCustomerHistorySheet）。没挂客人的单不给 */
+  onLongPress: () => void;
 }) {
+  const press = useLongPress(o.customer_id ? onLongPress : null);
   const c = statusColor(o.status);
   // 外框跟电脑版色块同一份算法（lib/orderFrame.ts）：非主要管理员的单是他的颜色、Beta 的单青色
   // （Beta 又是别人的单，里面再叠一圈他的颜色）。手机上不放颜色图例（2026-12-02 用户说的：
@@ -630,7 +653,12 @@ function OrderCard({
     <button
       type="button"
       data-m-order={o.id}
-      onClick={onOpen}
+      onClick={() => {
+        // 长按刚弹出历史，松手时浏览器还会补一个 click —— 吞掉，不然历史底下又叠一个详情
+        if (press.consumeClick()) return;
+        onOpen();
+      }}
+      {...press.handlers}
       // 两行，一屏多看几单（2026-12-01 用户要的）：
       //   名字 地点 ……………… 状态 $金额
       //   分配进度 · 日期（第几天） · 已配的资源 · 备注   ← 一行放不下就省略号
@@ -646,6 +674,10 @@ function OrderCard({
         background: c.bg,
         color: c.text,
         opacity: inactive ? 0.6 : 1,
+        // 长按时别弹系统的「拷贝 / 查询」菜单、别选中文字
+        WebkitTouchCallout: "none",
+        WebkitUserSelect: "none",
+        userSelect: "none",
         display: "flex",
         flexDirection: "column",
         gap: 2,
@@ -765,4 +797,64 @@ function DeltaText({ d, unit, first, chip }: { d: ReturnType<typeof change>; uni
       {v.pct && <span style={{ whiteSpace: "nowrap" }}>{v.pct}</span>}
     </span>
   );
+}
+
+// 长按多久算长按。iOS 自带的长按是 ~500ms，短一点手感更跟手，但太短滑动列表时一停就误触
+const LONG_PRESS_MS = 450;
+// 手指挪了超过这么多就是在滑（上下滚列表、左右切日子），不算长按
+const LONG_PRESS_SLOP = 8;
+
+/**
+ * 单子卡片的长按。用 pointer 事件（手指和鼠标一套），按住 LONG_PRESS_MS 不挪就触发，
+ * 挪开 / 抬起 / 被系统取消（开始滚动）就作废。触发时震一下（安卓有，iOS Safari 没有 vibrate，静默跳过）。
+ * 定时器是命令式的，撤销点：抬起、挪开、取消、卸载都清
+ */
+function useLongPress(onLongPress: (() => void) | null) {
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const start = useRef<{ x: number; y: number } | null>(null);
+  const fired = useRef(false);
+  const cb = useRef(onLongPress);
+  cb.current = onLongPress;
+  const clear = () => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    start.current = null;
+  };
+  useEffect(() => clear, []);
+  return {
+    /** 这次 click 是长按之后补的那个：吞掉 */
+    consumeClick() {
+      if (!fired.current) return false;
+      fired.current = false;
+      return true;
+    },
+    handlers: {
+      onPointerDown(e: React.PointerEvent) {
+        fired.current = false;
+        if (!cb.current || (e.pointerType === "mouse" && e.button !== 0)) return;
+        clear();
+        start.current = { x: e.clientX, y: e.clientY };
+        timer.current = setTimeout(() => {
+          timer.current = null;
+          start.current = null;
+          fired.current = true;
+          try {
+            navigator.vibrate?.(10);
+          } catch {}
+          cb.current?.();
+        }, LONG_PRESS_MS);
+      },
+      onPointerMove(e: React.PointerEvent) {
+        const s = start.current;
+        if (s && Math.hypot(e.clientX - s.x, e.clientY - s.y) > LONG_PRESS_SLOP) clear();
+      },
+      onPointerUp: clear,
+      onPointerCancel: clear,
+      onPointerLeave: clear,
+      // 安卓长按会弹系统菜单（右键菜单）：有长按的资源片上不要它
+      onContextMenu(e: React.MouseEvent) {
+        if (cb.current) e.preventDefault();
+      },
+    },
+  };
 }

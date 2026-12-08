@@ -14,7 +14,7 @@ import { compareResources, type ResourceSort } from "@/lib/resourceSort";
 import { formatDayRanges } from "@/lib/dates";
 import { LOCATION_OPTIONS, REGION_LABELS, type Region } from "@/lib/locations";
 import { formatRun, sortChronologically, toBookingRuns, type Booking } from "@/lib/booking";
-import { explain, type PastUse, type Scored } from "@/lib/recommend";
+import { explain, isTwoStar, twoStarFirst, type PastUse, type Scored } from "@/lib/recommend";
 import {
   RESOURCE_STATUSES,
   RESOURCE_STATUS_LABELS,
@@ -436,6 +436,9 @@ function ResourceGroup({
       )
     : new Map();
 
+  // ★★（这个客人以前租过的资源）提到这一组最上面，其余还是按选中的排序方式（默认年龄）
+  const ordered = assigningOrder ? twoStarFirst(visible, (s: any) => isTwoStar(recommendations.get(s.id))) : visible;
+
   return (
     <div style={{ marginBottom: 14 }}>
       <div
@@ -474,7 +477,7 @@ function ResourceGroup({
             没有能配的资源
           </div>
         )}
-        {visible.map((s) => {
+        {ordered.map((s) => {
           const isAssigned = alreadyAssigned.has(s.id);
           const booked = [...new Set(bookedDays[s.id] ?? [])].sort();
           // 按订单分段、越近的越靠前。地方就那么点，排前面的才露得出来 ——
@@ -689,7 +692,7 @@ function ResourceGroup({
                       }}
                     >
                       {/* 只留星，「推荐」两个字进悬停提示 —— 金色的星已经说明白了 */}
-                      {rec.signals.some((s) => s.code === "repeat-customer")
+                      {isTwoStar(rec)
                         ? "★★"
                         : rec.top
                           ? "★"

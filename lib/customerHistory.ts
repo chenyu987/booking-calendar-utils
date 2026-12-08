@@ -38,7 +38,12 @@ export type HistoryEntry = {
   /** 排序 / 判断先后用：这一单的第一天 */
   start: string;
   party: string;
+  /** 原始状态（手机弹窗按它取状态色）；statusLabel 是翻成人话的 */
+  status: string;
   statusLabel: string;
+  /** 地点（原样）和活动天数：手机弹窗顶上的小结要算「共几天」「常去哪」 */
+  location: string;
+  dayCount: number;
   /** 取消 / 未确认：浮层里灰掉（「黄过一单」本身是有用信息，跟足迹一样照列） */
   inactive: boolean;
   /** 在正在看的这一单之后（以后的单），浮层上单独标一下 */
@@ -90,6 +95,9 @@ export function buildCustomerHistory(
       label: [ranges.join("、"), location].filter(Boolean).join(" "),
       start,
       party: formatParty(o.male_count, o.female_count),
+      status: o.status ?? "",
+      location,
+      dayCount: new Set(o.demand_days ?? []).size,
       statusLabel: STATUS_LABELS[o.status ?? ""] ?? o.status ?? "",
       inactive: segs[0].inactive,
       later: currentStart !== null && start > currentStart,
@@ -109,5 +117,37 @@ export function buildCustomerHistory(
     seasons: [...groups.values()].sort((a, b) => b.season.start.localeCompare(a.season.start)),
     pastActive: entries.filter((e) => !e.later && !e.inactive).length,
     total: entries.length,
+  };
+}
+
+export type HistoryStats = {
+  /** 这一单之前真用了的天数（不算取消 / 未确认、不算以后的单） */
+  pastDays: number;
+  /** 去得最多的地点（按真用了的单数，一样多取最近去的那个）；没有就 null */
+  topLocation: string | null;
+  /** 上一次真用了的那一单 */
+  last: HistoryEntry | null;
+};
+
+/** 手机长按弹窗顶上那一排小结。现算，口径跟 pastActive 一样：只看这一单之前、真用了的 */
+export function historyStats(h: CustomerHistory): HistoryStats {
+  // seasons 新的在前、组内最近的在前，所以拍平以后就是从近到远
+  const past = h.seasons.flatMap((g) => g.entries).filter((e) => !e.later && !e.inactive);
+  const count = new Map<string, number>();
+  for (const e of past) if (e.location) count.set(e.location, (count.get(e.location) ?? 0) + 1);
+  let topLocation: string | null = null;
+  let best = 0;
+  // 从近到远走，严格大于才换：一样多的留最近去的
+  for (const e of past) {
+    const n = count.get(e.location) ?? 0;
+    if (e.location && n > best) {
+      best = n;
+      topLocation = e.location;
+    }
+  }
+  return {
+    pastDays: past.reduce((sum, e) => sum + e.dayCount, 0),
+    topLocation,
+    last: past[0] ?? null,
   };
 }

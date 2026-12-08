@@ -4,6 +4,7 @@ import ResizableOrderBlock from "./ResizableOrderBlock";
 import OptimisticEditForm from "./OptimisticEditForm";
 import { UnassignButton } from "./AssignActions";
 import HolderCopyName from "./HolderCopyName";
+import CustomerHistoryHover from "./CustomerHistoryHover";
 import LocationInput from "@/components/LocationInput";
 import { statusOptions } from "@/lib/orderStatus";
 import {
@@ -45,7 +46,12 @@ export type EditorData = {
    * 是 null —— 拖出去那一头算不出正确日期，会把另一段的日子抹掉
    */
   resizable: { runStart: string; runEnd: string; startIndex: number; length: number; laneRow: number } | null;
-  title: string;
+  /**
+   * 悬停名字浮出这个人以前的单子（CustomerHistoryHover，跟普通态同一个）；null = 没挂客人。
+   * 原来这儿是一整块的原生 title（名字 / 地点 / 人数 / 金额 / 分配进度），分配态里这些
+   * 全摆在输入框和浮动条上了，看得见的东西再说一遍没用 —— 2026-12-08 换成历史
+   */
+  customerId: string | null;
   customerName: string;
   location: string;
   locationHint: string;
@@ -94,7 +100,6 @@ export default function AssignEditor({
           boxSizing: "border-box",
           overflow: "hidden",
         }}
-        title={d.title}
       >
         {(
           <>
@@ -123,37 +128,45 @@ export default function AssignEditor({
                 style={{ display: "flex", minWidth: 0, flexShrink: 1 }}
               >
                 <input type="hidden" name="order_id" value={d.orderId} />
-                <input
-                  name="customer_name"
-                  className="assign-fit"
-                  // 有 placeholder 才能用 :placeholder-shown 区分「空着」和
-                  // 「填了但很短」—— minWidth 只该管前者，见下面那条注释
-                  placeholder="昵称"
-                  defaultValue={d.customerName}
-                  data-original={d.customerName}
-                  style={{
-                    ...FIELD_SIZING_CONTENT,
-                    // minWidth **不写在这儿**：写死 28 的话，名字短的
-                    // （「xhs」才 20px）会被撑到 28，后面的「· 地点」
-                    // 整体右移四五像素 —— 进出编辑又在动。
-                    // 交给 .assign-fit：填了就贴着内容，空着才留出点得中的宽度
-                    maxWidth: "100%",
-                    fontSize: 12,
-                    fontWeight: 500,
-                    // 内边距必须是 0：普通态那行文字是从内容左边缘开始的，
-                    // 给 3px 就整行右移 3px
-                    padding: 0,
-                    color: "inherit",
-                    background: "transparent",
-                    // 输入框默认 line-height:normal，框比一行文字高一截、文字在框里垂直居中，
-                    // 就比普通态的 <span> 低几像素。行高对齐色块的 1.3。
-                    // border 得显式写 none——只删掉声明的话，浏览器给 input 的默认
-                    // 2px inset 边框会冒出来，反而更高、还看得见。原来那 1px 透明边框
-                    // 占的横向位置，用内边距 +1 补回来。
-                    border: "none",
-                    lineHeight: 1.3,
-                  }}
-                />
+                {/* 名字上悬停：这个人以前的单子（同普通态）。span 要接着当 flex 项、能缩，
+                    不然输入框的 maxWidth: 100% 量的就不是表单宽了 */}
+                <CustomerHistoryHover
+                  customerId={d.customerId}
+                  orderId={d.orderId}
+                  style={{ display: "flex", minWidth: 0, flexShrink: 1 }}
+                >
+                  <input
+                    name="customer_name"
+                    className="assign-fit"
+                    // 有 placeholder 才能用 :placeholder-shown 区分「空着」和
+                    // 「填了但很短」—— minWidth 只该管前者，见下面那条注释
+                    placeholder="昵称"
+                    defaultValue={d.customerName}
+                    data-original={d.customerName}
+                    style={{
+                      ...FIELD_SIZING_CONTENT,
+                      // minWidth **不写在这儿**：写死 28 的话，名字短的
+                      // （「xhs」才 20px）会被撑到 28，后面的「· 地点」
+                      // 整体右移四五像素 —— 进出编辑又在动。
+                      // 交给 .assign-fit：填了就贴着内容，空着才留出点得中的宽度
+                      maxWidth: "100%",
+                      fontSize: 12,
+                      fontWeight: 500,
+                      // 内边距必须是 0：普通态那行文字是从内容左边缘开始的，
+                      // 给 3px 就整行右移 3px
+                      padding: 0,
+                      color: "inherit",
+                      background: "transparent",
+                      // 输入框默认 line-height:normal，框比一行文字高一截、文字在框里垂直居中，
+                      // 就比普通态的 <span> 低几像素。行高对齐色块的 1.3。
+                      // border 得显式写 none——只删掉声明的话，浏览器给 input 的默认
+                      // 2px inset 边框会冒出来，反而更高、还看得见。原来那 1px 透明边框
+                      // 占的横向位置，用内边距 +1 补回来。
+                      border: "none",
+                      lineHeight: 1.3,
+                    }}
+                  />
+                </CustomerHistoryHover>
               </OptimisticEditForm>
               {/* 连空格一起，跟普通态的 `{` · ${location}`}` 一模一样。
                   whiteSpace: pre 是必须的，不然两头的空格会被折叠掉 */}

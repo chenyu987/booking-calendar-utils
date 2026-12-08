@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   recommendResources,
   isRecommended,
+  isTwoStar,
+  twoStarFirst,
   AGE_TOLERANCE,
   type Candidate,
   type PastUse,
@@ -417,5 +419,21 @@ describe("「上一次」只看这一单之前", () => {
       history: [{ resourceId: "a", customerId: "x", location: "locbn", status: "complete", days: [] }],
     });
     expect(scoreOf(out, "a").top).toBe(false);
+  });
+});
+
+describe("twoStarFirst：资源清单里 ★★ 提到最上面", () => {
+  const rec = (code: string | null) => ({ resourceId: "", score: 0, top: false, signals: code ? [{ code, label: "", points: 1 }] : [] });
+  it("只看 repeat-customer：一颗星、没推荐的都不算", () => {
+    expect(isTwoStar(rec("repeat-customer") as any)).toBe(true);
+    expect(isTwoStar(rec("recommended") as any)).toBe(false);
+    expect(isTwoStar(undefined)).toBe(false);
+  });
+  it("★★ 挪到最前，几张 ★★ 之间、其余的之间都保持原来的（年龄）顺序", () => {
+    // 已经按年龄排好：a 最小
+    const list = ["a", "b", "c", "d", "e"];
+    const two = new Set(["d", "b"]);
+    expect(twoStarFirst(list, (x) => two.has(x))).toEqual(["b", "d", "a", "c", "e"]);
+    expect(twoStarFirst(list, () => false)).toEqual(list);
   });
 });
