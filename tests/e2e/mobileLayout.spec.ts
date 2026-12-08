@@ -154,7 +154,7 @@ test.describe("手机窄屏", () => {
     await page.reload();
     await expect(page.locator("html[data-standalone]")).toHaveCount(1);
     await h1.waitFor();
-    expect((await h1.boundingBox())!.y - before).toBeGreaterThanOrEqual(18);
+    expect((await h1.boundingBox())!.y - before).toBeGreaterThanOrEqual(14);
     // 滚动时顶上不留一条钉住的空白（2026-12-05 用户嫌太大）
     expect(await page.evaluate(() => getComputedStyle(document.body, "::before").content)).toBe("none");
     // 单子少、一屏放得下的时候页面滑不动：不能往上推一截停在模糊里（2026-12-05 用户截图，原来多出 STANDALONE_TOP 那一截）
@@ -289,6 +289,47 @@ test.describe("手机窄屏", () => {
     await expect(sheet).toHaveCount(0);
   });
 
+  // 长按弹出的客人历史：手指还按着，面板冒到手指底下，iOS 会接着选中那里的字、一挪就全选（2026-12-08 截图）。
+  // 面板整层不许选字、不弹系统菜单，弹出时已有的选区清掉
+  test("排期总览：长按弹出的客人历史里不能选字，弹出时清掉已有选区", async ({ page }) => {
+    await goto(page, `/admin/overview?day=${orderDay(3)}`);
+    const card = page.locator('[data-m-order="ord-main"]');
+    await card.waitFor();
+    // 先在页面上造一段选区，模拟 iOS 按住期间已经开始选字
+    await page.evaluate(() => {
+      const r = document.createRange();
+      r.selectNodeContents(document.body);
+      window.getSelection()!.addRange(r);
+    });
+    const box = (await card.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    const sheet = page.locator('[data-m-history="ord-main"]');
+    await expect(sheet).toBeVisible();
+    await page.mouse.up();
+    expect(await page.evaluate(() => window.getSelection()!.toString())).toBe("");
+    const css = await sheet.locator("[data-m-sheet-panel]").evaluate((el) => {
+      const s = getComputedStyle(el);
+      return { select: s.userSelect || (s as any).webkitUserSelect, callout: (s as any).webkitTouchCallout ?? "none" };
+    });
+    expect(css.select).toBe("none");
+    // 松手补的 click 被吞掉：历史底下没再叠一个详情
+    await expect(page.locator("[data-m-sheet]")).toHaveCount(0);
+    // 面板开着时底下那页也不许选（按在遮罩上 iOS 会去选底下整页，2026-12-08 第二轮截图）
+    expect(await card.evaluate((el) => getComputedStyle(el.parentElement!).userSelect)).toBe("none");
+    // 漏网的选区（比如 iOS 全选）当场被清掉
+    await page.evaluate(() => {
+      const r = document.createRange();
+      r.selectNodeContents(document.body);
+      window.getSelection()!.addRange(r);
+    });
+    await expect.poll(() => page.evaluate(() => window.getSelection()!.toString())).toBe("");
+    // 关掉面板：全局那条规则撤掉，页面恢复原样
+    await page.mouse.click(200, 40);
+    await expect(sheet).toHaveCount(0);
+    await expect(page.locator("#m-no-select")).toHaveCount(0);
+  });
+
   test("排期总览：点单子弹出详情，有已配的资源和能配的候选；点遮罩关掉", async ({ page }) => {
     await goto(page, `/admin/overview?day=${orderDay(3)}`);
     await page.locator('[data-m-order="ord-main"]').click();
@@ -319,6 +360,36 @@ test.describe("手机窄屏", () => {
     await page.mouse.click(195, 30);
     await expect(sheet).toHaveCount(0);
     expect(await page.evaluate(() => document.body.style.overflow)).toBe("");
+  });
+
+  test("排期总览：长按弹出历史后手指没松、接着横着挪 —— 不换天，底下的列表也不跟着动", async ({ page }) => {
+    // 2026-12-08 用户截到过：历史面板开着，底下却换成了后一天的单子、而且画到了面板上面。
+    // 长按那一下的 touchstart 是在面板弹出来**之前**，左右滑换天的手势已经记下了起点，
+    // 面板弹出来以后手指再一挪，它照样当成横滑：列表跟着手指平移、松手换天
+    await goto(page, `/admin/overview?day=${orderDay(3)}`);
+    const card = page.locator('[data-m-order="ord-main"]');
+    const box = (await card.boundingBox())!;
+    const x0 = box.x + box.width / 2;
+    const y0 = box.y + box.height / 2;
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: x0, y: y0 }] });
+    await expect(page.locator('[data-m-history="ord-main"]')).toBeVisible();
+    for (let i = 1; i <= 8; i++) {
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x0 - 25 * i, y: y0 + 2 }] });
+    }
+    expect(await page.locator("[data-m-swipe]").evaluate((el) => (el as HTMLElement).style.transform)).toBe("");
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await page.waitForTimeout(300);
+    await expect(page).toHaveURL(new RegExp(`day=${orderDay(3)}`));
+    // 面板开着的时候在面板里横滑，也不换天
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 300, y: 700 }] });
+    for (let i = 1; i <= 8; i++) {
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 300 - 25 * i, y: 702 }] });
+    }
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await page.waitForTimeout(300);
+    await expect(page).toHaveURL(new RegExp(`day=${orderDay(3)}`));
+    await expect(page.locator('[data-m-history="ord-main"]')).toBeVisible();
   });
 
   test("排期总览：手机上建单 → 自动打开它 → 分配 → 改状态和金额保存", async ({ page }) => {

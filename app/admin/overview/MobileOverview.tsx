@@ -20,6 +20,7 @@ import { deltaView, plainNum, useLastYearSummary, type LastYearOrder } from "./l
 import MobileOrderSheet from "./MobileOrderSheet";
 import MobileNewOrderSheet from "./MobileNewOrderSheet";
 import MobileCustomerHistorySheet from "./MobileCustomerHistorySheet";
+import { suppressSelection } from "./suppressSelection";
 import type { DayPrices } from "@/lib/pricing";
 import type { ItemMode } from "@/lib/itemMode";
 import type { Admin } from "@/lib/admins";
@@ -124,7 +125,7 @@ export default function MobileOverview({
   swipeLatest.current = { day, timeline, pickDay };
   /** 刚用过去的方向：下面 useLayoutEffect 换完天以后照它放进场动画 */
   const swipedIn = useRef<-1 | 1 | null>(null);
-  /** 详情 / 建单面板开着：这时候滑动是在面板里，不切日期（值在下面声明 openId / creating 之后更新） */
+  /** 详情 / 建单 / 历史面板开着：这时候滑动是在面板里，不切日期（值在下面声明 openId / creating 之后更新） */
   const sheetOpenRef = useRef(false);
   useEffect(() => {
     const zone = swipeZoneRef.current;
@@ -156,6 +157,8 @@ export default function MobileOverview({
     };
     const onMove = (e: TouchEvent) => {
       if (!start) return;
+      // 起点记下以后才弹出来的面板（长按出历史：手指按下去那会儿还没有面板）：这一下归面板，作废
+      if (sheetOpenRef.current) return reset();
       const t = e.touches[0];
       const dx = t.clientX - start.x;
       const dy = t.clientY - start.y;
@@ -291,7 +294,8 @@ export default function MobileOverview({
   const historyOrder: any = historyId ? (model.withDays as any[]).find((x) => x.id === historyId && x.customer_id) : undefined;
   const closeSheet = useCallback(() => setOpenId(null), []);
   const [creating, setCreating] = useState(false);
-  sheetOpenRef.current = !!openId || creating;
+  // 长按出来的历史面板也算（2026-12-08：漏了它，面板开着手指一横挪，底下的列表跟着平移、松手还换了天）
+  sheetOpenRef.current = !!openId || creating || !!historyOrder;
 
   const label = shortLabel(day);
   const dayNote = noteByDay.get(day);
@@ -815,10 +819,14 @@ function useLongPress(onLongPress: (() => void) | null) {
   const fired = useRef(false);
   const cb = useRef(onLongPress);
   cb.current = onLongPress;
+  // 按住期间整页不许选字（suppressSelection.ts）：抬起 / 挪开 / 取消 / 卸载时撤
+  const release = useRef<(() => void) | null>(null);
   const clear = () => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
     start.current = null;
+    release.current?.();
+    release.current = null;
   };
   useEffect(() => clear, []);
   return {
@@ -834,6 +842,7 @@ function useLongPress(onLongPress: (() => void) | null) {
         if (!cb.current || (e.pointerType === "mouse" && e.button !== 0)) return;
         clear();
         start.current = { x: e.clientX, y: e.clientY };
+        release.current = suppressSelection();
         timer.current = setTimeout(() => {
           timer.current = null;
           start.current = null;

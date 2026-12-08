@@ -5,6 +5,7 @@ import { historyStats, type HistoryEntry, type CustomerHistory } from "@/lib/cus
 import { statusColor } from "@/lib/orderStatus";
 import { useSheetDrag } from "./useSheetDrag";
 import { loadCustomerHistory } from "./CustomerHistoryHover";
+import { suppressSelection } from "./suppressSelection";
 
 // 排期总览手机版：**长按**一张单子卡片，从底下弹出这个客人以前的单子（2026-12-08 用户要的）。
 // 电脑上是鼠标停在名字上浮出来（CustomerHistoryHover）；手机没有悬停，点一下已经是「打开详情」，所以用长按。
@@ -62,10 +63,26 @@ export default function MobileCustomerHistorySheet({
   const backdropRef = useRef<HTMLDivElement>(null);
   useSheetDrag(panelRef, backdropRef, onClose);
 
+  // 长按弹出来的时候手指还按在屏幕上，iOS 自己的长按（~500ms）接着走完：落在面板上就选中面板里的字，
+  // 落在遮罩上就把底下整页全选、弹「拷贝 / 查询」，选区一拖还把 fixed 的整层带歪（2026-12-08 两轮截图）。
+  // 面板开着的时候整页都不许选字，见 suppressSelection.ts
+  useEffect(() => suppressSelection(), []);
+
   return (
     <div
       data-m-history={orderId}
-      style={{ position: "fixed", inset: 0, zIndex: 950, display: "flex", flexDirection: "column", justifyContent: "flex-end" }}
+      onContextMenu={(e) => e.preventDefault()}
+      style={{
+        position: "fixed",
+        inset: 0,
+        zIndex: 950,
+        display: "flex",
+        flexDirection: "column",
+        justifyContent: "flex-end",
+        WebkitTouchCallout: "none",
+        WebkitUserSelect: "none",
+        userSelect: "none",
+      }}
     >
       <div ref={backdropRef} onClick={onClose} style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,.4)" }} />
       <div
