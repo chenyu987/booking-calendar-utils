@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { E2E_BASE } from "./base";
 import { sameDayLastYear } from "../../lib/daySummary";
+import sharp from "sharp";
 
 // 排期总览的浏览器测试。
 //
@@ -121,6 +122,67 @@ async function anchors(page: Page, orderId: string) {
   }, orderId);
 }
 
+/**
+ * 「男…女…」那一段文字的竖直重心（相对色块上边，CSS 像素）。按像素算：分配态里数字是输入框的值，
+ * Range 量不到，只能看画出来的样子。
+ *
+ * 截图区域**只在普通态里定一次**（从「男」字左边到「女」字右边再往右几个字，上下各留半行），
+ * 分配态按同样的相对位置截 —— 要是每个状态各自按字的位置定区域，字往下挪区域也跟着挪，就量不出来了
+ */
+type InkRegion = { dx: number; dy: number; w: number; h: number };
+async function row2InkCentroid(page: Page, orderId: string, dpr: number, region?: InkRegion) {
+  const geo = await page.evaluate((id) => {
+    const block = (document.querySelector(`[data-assign-editor="${id}"]`)?.parentElement?.closest(`[data-order-id="${id}"]`) ??
+      document.querySelector(`[data-order-id="${id}"]`))!;
+    const b = block.getBoundingClientRect();
+    // 只认**画出来了**的字：色块里还藏着给读屏用的整句说明（「1男1女 · 3天」），量出来是 0×0
+    const glyph = (ch: string, sameLineAs?: DOMRect) => {
+      const tw = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+      let n: Node | null;
+      while ((n = tw.nextNode())) {
+        const t = n.textContent!;
+        for (let i = t.indexOf(ch); i >= 0; i = t.indexOf(ch, i + 1)) {
+          const r = document.createRange();
+          r.setStart(n, i);
+          r.setEnd(n, i + 1);
+          const g = r.getBoundingClientRect();
+          if (g.width === 0 || g.height === 0) continue;
+          if (sameLineAs && Math.abs(g.y - sameLineAs.y) > 2) continue;
+          return g;
+        }
+      }
+      throw new Error(`色块 ${id} 里没有画出来的「${ch}」`);
+    };
+    const m = glyph("男"), f = glyph("女", m);
+    return {
+      bx: b.x, by: b.y,
+      region: { dx: m.x - b.x, dy: m.y - b.y - m.height * 0.4, w: f.right - m.x + f.width * 2.5, h: m.height * 1.8 },
+    };
+  }, orderId);
+  const r = region ?? geo.region;
+  const clip = { x: geo.bx + r.dx, y: geo.by + r.dy, width: r.w, height: r.h };
+  if (!(clip.width > 0 && clip.height > 0)) throw new Error(`色块 ${orderId}：截图区域是空的 ${JSON.stringify(clip)}`);
+  const png = await page.screenshot({ clip });
+  const { data, info } = await sharp(png).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  // 背景色：区域最上面一行里出现最多的那个颜色（上面留了半行空白）
+  const count = new Map<string, number>();
+  for (let x = 0; x < info.width; x++) {
+    const i = x * 3;
+    const k = `${data[i]},${data[i + 1]},${data[i + 2]}`;
+    count.set(k, (count.get(k) ?? 0) + 1);
+  }
+  const bg = [...count.entries()].sort((a, b) => b[1] - a[1])[0][0].split(",").map(Number);
+  let w = 0, wy = 0;
+  for (let y = 0; y < info.height; y++)
+    for (let x = 0; x < info.width; x++) {
+      const i = (y * info.width + x) * 3;
+      const d = Math.abs(data[i] - bg[0]) + Math.abs(data[i + 1] - bg[1]) + Math.abs(data[i + 2] - bg[2]);
+      if (d > 60) { w += d; wy += d * y; }
+    }
+  if (w === 0) throw new Error(`色块 ${orderId}：截出来的那块里没有字，区域定错了`);
+  return { y: wy / w / dpr + r.dy, region: r };
+}
+
 test.describe("进出分配态：几何不许变", () => {
   // 这一组盯的是「一进编辑所有东西错开几像素」。修过四轮：外层盒模型两份、
   // 地点字号 12→11、撤销叉占位、人数框宽度、min-width 把短名字撑开。
@@ -166,6 +228,37 @@ test.describe("进出分配态：几何不许变", () => {
       // 万一哪天选择器全失配、一个锚点都没比到，测试会「静静地通过」——
       // 那比挂掉还糟，所以兜一下
       expect(compared.length, "一个锚点都没量到，这条测试等于没跑").toBeGreaterThan(1);
+    });
+  }
+
+  // 上面那条量的是「男」「女」这几个字；数字在分配态是输入框里的值，Range 量不到。
+  // 所以再按**像素**比一次：同一个色块、同一块区域截图，第二行文字的竖直重心两态必须一样。
+  // 用户「肉眼都看得出来」的就是这个（2026-12-09 第二次报），缩放 / 高清屏都要成立
+  for (const [label, dpr, zoom] of [
+    ["高清屏 100%", 2, "100"],
+    ["高清屏 90%", 2, "90"],
+    ["高清屏 125%", 2, "125"],
+  ] as const) {
+    test.describe(label, () => {
+      test.use({ deviceScaleFactor: dpr });
+      test(`「男…女…」那一行按像素看两态不上下挪（${label}）`, async ({ page }) => {
+        await gotoOverview(page);
+        if (zoom !== "100") await page.locator("select:has(option[value='125'])").first().selectOption(zoom);
+        for (const id of [MAIN, SHORT_NAME]) {
+          await page.locator(`a[data-order-id="${id}"]`).first().scrollIntoViewIfNeeded();
+          const before = await row2InkCentroid(page, id, dpr);
+          await page.locator(`a[data-order-id="${id}"]`).first().click();
+          await page.locator(`[data-order-id="${id}"] input[name="customer_name"]`).waitFor();
+          await page.mouse.move(0, 0);
+          const after = await row2InkCentroid(page, id, dpr, before.region);
+          expect(
+            Math.abs(after.y - before.y),
+            `${id}：「男…女…」那行进编辑态上下挪了 ${(after.y - before.y).toFixed(2)} 个 CSS 像素（应该是 0）`
+          ).toBeLessThanOrEqual(0.1);
+          await page.keyboard.press("Escape");
+          await expect(page.locator(`[data-assign-editor="${id}"]`)).toHaveCount(0);
+        }
+      });
     });
   }
 
