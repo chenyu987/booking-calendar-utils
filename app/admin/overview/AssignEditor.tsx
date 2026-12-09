@@ -236,6 +236,14 @@ export default function AssignEditor({
                   // 缩到 0、里面的 select 撑出来，就压到金额上去了
                   minWidth: 24,
                   flexShrink: 1,
+                  // 这一格**不许撑高第一行**：select 写死 16px，比一行字（12px × 1.3 = 15.6）高 0.4，
+                  // 这一行又是按 baseline 对齐的，于是第一行比普通态高半像素、下面「男…女…」整行往下掉
+                  // （Safari 的 select 更高，掉得更明显，2026-12-09 用户在另一台电脑上看到的）。
+                  // 所以：高度锁成一行字（1lh），不参加 baseline 对齐，select 在里面居中、多出来的溢出去
+                  height: "1lh",
+                  alignSelf: "flex-start",
+                  alignItems: "center",
+                  overflow: "visible",
                 }}
               >
                 <input type="hidden" name="order_id" value={d.orderId} />

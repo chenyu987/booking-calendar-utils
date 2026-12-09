@@ -26,6 +26,8 @@ export const TOKENS: Record<string, [string, string]> = {
   "surface-2": ["#fafafa", "#23262e"],
   "border": ["#e5e5e5", "#333844"],
   "border-strong": ["#cccccc", "#454b58"],
+  /** 自己画的下拉候选里，↑↓ / 鼠标停着的那一条（components/LocationInput.tsx） */
+  "option-active": ["#e8eef6", "#2c3340"],
 
   // —— 文字 ——
   "text": ["#222222", "#e7e9ee"],

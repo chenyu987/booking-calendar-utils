@@ -70,9 +70,11 @@ async function anchors(page: Page, orderId: string) {
     // 记宽度是为了认出「这个锚点这会儿根本没渲染」：色块窄到 180px 以下时
     // $ 会被容器查询藏掉（两个状态都藏），藏起来的元素 Range 量出来是 0×0 在原点。
     // 不排掉的话，一个状态量到真坐标、另一个量到 0，diff 就是整个 blockX 那么大
-    const out: Record<string, { x: number; w: number }> = {};
+    // y 也记：只比 x 的时候「进编辑第二行往下掉半像素」溜过去了两回（2026-12-09 又出了一次，
+    // 第一行里的状态下拉框比一行字高、把第一行撑高了）
+    const out: Record<string, { x: number; y: number; w: number }> = {};
     const put = (k: string, r: DOMRect) => {
-      if (!(k in out)) out[k] = { x: +r.x.toFixed(1), w: +r.width.toFixed(1) };
+      if (!(k in out)) out[k] = { x: +r.x.toFixed(2), y: +r.y.toFixed(2), w: +r.width.toFixed(1) };
     };
     // 「♀」这个锚点没了 —— 物主名字前面的性别符号去掉了（看名字就知道男女，
     // 那两个符号在一行里挺占地方）。那一段改用 [data-card] 钉住，见下面
@@ -113,6 +115,7 @@ async function anchors(page: Page, orderId: string) {
     return {
       anchors: out,
       blockX: +block.getBoundingClientRect().x.toFixed(1),
+      blockY: +block.getBoundingClientRect().y.toFixed(2),
       box: { padding: cs.padding, fontSize: cs.fontSize, lineHeight: cs.lineHeight },
     };
   }, orderId);
@@ -149,6 +152,16 @@ test.describe("进出分配态：几何不许变", () => {
           Math.abs(a - b),
           `锚点「${key}」进出编辑态挪了 ${(a - b).toFixed(1)}px（应该是 0）`
         ).toBeLessThanOrEqual(0.5);
+        // 竖直方向：字（女、$、·）在两态里都是同一种文字，应该一点不差。
+        // 输入框（姓名 / 地点 / 金额）的框高跟文字行盒不是一回事，不比 y
+        if (["女", "$", "·"].includes(key)) {
+          const by = before.anchors[key].y - before.blockY;
+          const ay = after.anchors[key].y - after.blockY;
+          expect(
+            Math.abs(ay - by),
+            `锚点「${key}」进出编辑态上下挪了 ${(ay - by).toFixed(2)}px（应该是 0）`
+          ).toBeLessThanOrEqual(0.2);
+        }
       }
       // 万一哪天选择器全失配、一个锚点都没比到，测试会「静静地通过」——
       // 那比挂掉还糟，所以兜一下
@@ -631,6 +644,52 @@ test.describe("建单弹窗的人数框", () => {
     await expect(total).toHaveValue(String(45 * days * 5));
     await page.getByPlaceholder("去哪个地点（选填）").fill("locaa");
     await expect(perDay).toHaveValue("45");
+  });
+
+  test("地点名候选是自己画的：说明不截断，↓ 回车 / 点一下填进去，回车不建单", async ({ page }) => {
+    await openPopup(page);
+    const popup = page.locator('[data-new-order-popup="true"]');
+    const input = page.getByPlaceholder("去哪个地点（选填）");
+    // 原生 datalist 的样子归浏览器管（Chrome 一更新说明就被截成「Locam（VT）·」），不许再挂回去
+    await input.click();
+    await input.pressSequentially("ok");
+    expect(await input.getAttribute("list")).toBeNull();
+    const hit = page.locator('[data-location-hit="locam"]');
+    await expect(hit).toBeVisible();
+    await expect(hit).toContainText("Locam（VT） · 东北 · Alpha");
+    expect(await hit.evaluate((el) => el.scrollWidth <= el.clientWidth), "候选那一行被截断了").toBe(true);
+    // 整个下拉都在窗口里（弹窗靠右的时候往左挪）
+    const box = (await page.locator("[data-location-hits]").boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+
+    // ↓ + 回车 = 填入；那一下回车不往外传，弹窗还开着
+    await page.route("**/admin/overview/create-order", (r) => r.fulfill({ status: 400, json: { error: "测试不真建" } }));
+    let posted = false;
+    page.on("request", (r) => {
+      if (r.url().includes("/admin/overview/create-order")) posted = true;
+    });
+    await input.press("ArrowDown");
+    await input.press("Enter");
+    await expect(input).toHaveValue("locam");
+    await expect(page.locator("[data-location-hits]")).toHaveCount(0);
+    await expect(popup).toBeVisible();
+    expect(posted).toBe(false);
+
+    // 点一下也填得进去，焦点留在框里
+    await input.fill("");
+    await input.pressSequentially("whis");
+    await page.locator('[data-location-hit="locaj"]').click();
+    await expect(input).toHaveValue("locaj");
+    await expect(input).toBeFocused();
+    await expect(popup).toBeVisible();
+
+    // Esc 先只收起候选，不关弹窗
+    await input.fill("");
+    await input.pressSequentially("s");
+    await expect(page.locator("[data-location-hits]")).toBeVisible();
+    await input.press("Escape");
+    await expect(page.locator("[data-location-hits]")).toHaveCount(0);
+    await expect(popup).toBeVisible();
   });
 
   test("**没选身份就不让建**，并且说出来", async ({ page }) => {
