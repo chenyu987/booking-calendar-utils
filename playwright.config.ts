@@ -28,7 +28,13 @@ export default defineConfig({
     // 窗口够宽，色块才不会被挤到换行，坐标才稳定
     viewport: { width: 1600, height: 900 },
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  projects: [
+    { name: "chromium", use: { ...devices["Desktop Chrome"] } },
+    // 「添加到程序坞」的 Safari 应用是 WebKit：同一份 CSS 在它那儿高度不一样（金额框比一行字高 0.9px，
+    // 进分配态「男…女…」整行往下掉，2026-12-10），Chromium 里量不出来。只跑「几何不许变」那一组，
+    // 别的测时序 / 交互的没必要再跑一遍
+    { name: "webkit", use: { ...devices["Desktop Safari"] }, grep: /几何不许变/ },
+  ],
   webServer: {
     // 用 next start 跑构建产物，不用 dev：dev 每个页面首次访问都要现编译，
     // 第一条测试会等好几秒，还容易在 CI 上超时

@@ -221,6 +221,12 @@ export default async function OverviewPage(
           -webkit-appearance: none;
           appearance: none;
           margin: 0;
+          /* display:none 不能省。光 appearance:none 在 Safari（WebKit）里箭头只是看不见，
+             盒子还在：金额框用了 field-sizing:content，按内容量高度时把它算进去，
+             框高 16.5px（一行字才 15.6），第一行被撑高、下面「男…女…」整行往下掉 ——
+             缩放到 125% 这类倍数时掉得更多。Chrome 不受影响，所以只在「添加到程序坞」的
+             Safari 应用里看得到（2026-12-10）。e2e 的 webkit 那一组盯着 */
+          display: none;
         }
         /* 一天的单子色块只有一列宽（COL_WIDTH，150px），第 3 行放不下「男x/y 女x/y + 状态 + 金额」。
            这时候把状态下拉框和删除叉都藏掉（132px 时实测第 3 行溢出 31px；
