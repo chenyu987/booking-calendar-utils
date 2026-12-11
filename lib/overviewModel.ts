@@ -28,7 +28,7 @@ import {
   orderStartDay,
 } from "@/lib/revenue";
 import { statusColor, STATUS_LABELS } from "@/lib/orderStatus";
-import { computeNeed, formatNeed, formatGap, occupiesCard } from "@/lib/assignment";
+import { computeNeed, formatNeed, formatGap, occupiesCard, sortAssignedCards } from "@/lib/assignment";
 import { isUnknownLocation, locationHintFor, matchesLocationFilter, normalizeLocation, type Region } from "@/lib/locations";
 import { formatParty } from "@/lib/party";
 import { calcAge } from "@/lib/age";
@@ -163,6 +163,8 @@ export function buildOverview(raw: OverviewRaw, p: OverviewParams) {
       bookedDays.set(a.resource_id, [...(bookedDays.get(a.resource_id) ?? []), ...o.demand_days]);
     }
   }
+  // 男前女后（库里回来的顺序是乱的，见 sortAssignedCards）
+  for (const [id, cards] of assignedTo) assignedTo.set(id, sortAssignedCards(cards));
 
   // 推荐分配要看的历史：每个资源以前被配给过哪些单、那些单去了哪、走到哪一步了。
   // 资源清单那行「已排 …」要按订单分组显示（哪几天去哪个地点），

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { computeNeed, findConflictingDays, formatNeed, formatGap, syncedAssignmentStatus, extraAssignmentReason } from "./assignment";
+import { computeNeed, findConflictingDays, formatNeed, formatGap, syncedAssignmentStatus, extraAssignmentReason, sortAssignedCards } from "./assignment";
 
 describe("computeNeed", () => {
   it("1男1女订单，两个资源都配了就算配齐", () => {
@@ -140,5 +140,19 @@ describe("extraAssignmentReason（配多了 / 配重了）", () => {
   it("性别没填的资源不按性别拦（那是另一个问题）", () => {
     const o = { male_count: 1, female_count: 0 };
     expect(extraAssignmentReason(o, [male("a")], { id: "x", holder_gender: null })).toBeNull();
+  });
+});
+
+describe("sortAssignedCards", () => {
+  it("男在前女在后，同性别按名字，性别没填的最后；不改原数组", () => {
+    const cards = [
+      { id: "1", holder_gender: "female", holder_name: "Zoe" },
+      { id: "2", holder_gender: null, holder_name: "Anon" },
+      { id: "3", holder_gender: "male", holder_name: "Tom" },
+      { id: "4", holder_gender: "female", holder_name: "Amy" },
+      { id: "5", holder_gender: "male", holder_name: "Bob" },
+    ];
+    expect(sortAssignedCards(cards).map((c) => c.id)).toEqual(["5", "3", "4", "1", "2"]);
+    expect(cards.map((c) => c.id)).toEqual(["1", "2", "3", "4", "5"]);
   });
 });

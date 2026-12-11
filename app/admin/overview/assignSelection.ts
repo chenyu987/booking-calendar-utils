@@ -98,6 +98,8 @@ export type SharedPanelData = {
   bookedDays: Record<string, string[]>;
   history: import("@/lib/recommend").PastUse[];
   usesByResource: Record<string, import("@/lib/previousUse").ResourceUse[]>;
+  /** 每个资源排过哪些日子、去的哪个地点：资源栏收起时的分配小栏（QuickAssignPopover）画「线路」用 */
+  bookingsByResource: Record<string, import("@/lib/booking").Booking[]>;
 };
 
 let shared: SharedPanelData | null = null;

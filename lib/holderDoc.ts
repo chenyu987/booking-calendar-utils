@@ -18,6 +18,7 @@
 export const HOLDER_DOC_ID = "1tT8TKpDufcnN-kGe_H6VO24CfN3yFO6jvFF4bAQsF6w";
 
 import { requiredItem } from "./locations";
+import { sortAssignedCards } from "./assignment";
 
 export type HolderEntry = {
   /** `Name:` 后面写的名字，原样（只去两头空白） */
@@ -116,9 +117,8 @@ export function buildOrderHolderText(
   location: string | null = null,
 ): { ok: true; text: string; count: number } | { ok: false; reason: string } {
   if (cards.length === 0) return { ok: false, reason: "这单还没分配" };
-  const rank = (g: string | null) => (g === "male" ? 0 : g === "female" ? 1 : 2);
-  // sort 是稳定的：同性别的保持分配的先后
-  const sorted = [...cards].sort((a, b) => rank(a.holder_gender) - rank(b.holder_gender));
+  // 跟分配面板列出来的顺序一样（男前女后、同性别按名字），男1 就是列表里第一个男的
+  const sorted = sortAssignedCards(cards);
   const seen: Record<string, number> = {};
   const parts: string[] = [];
   const misses: string[] = [];

@@ -25,6 +25,8 @@ export default function AdminSwitcher({ admins, currentId }: { admins: Admin[]; 
       className="ov-admin"
       style={{
         position: "relative",
+        // 推到标题行最右边（手机上 lib/adminMobile.ts 用 order 排，那边把它清掉）
+        marginLeft: "auto",
         display: "inline-flex",
         alignItems: "center",
         gap: 7,

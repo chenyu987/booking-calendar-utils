@@ -5,6 +5,8 @@ import { createPortal, flushSync } from "react-dom";
 import { useRouter, useSearchParams } from "next/navigation";
 import AssignEditor, { type EditorData } from "./AssignEditor";
 import AssigningBar from "./AssigningBar";
+import QuickAssignPopover from "./QuickAssignPopover";
+import { useResourcePanelCollapsed } from "./CollapsibleResourcePanel";
 import { ErrorToast } from "./AssignActions";
 import { collectChangedEdits } from "./editorFields";
 import {
@@ -62,6 +64,7 @@ export default function InstantAssign({
   deleteAction,
   admins,
   primaryAdminId,
+  today,
 }: {
   editors: InstantEditors;
   bandDays: string[][];
@@ -70,6 +73,8 @@ export default function InstantAssign({
   /** 浮动条「谁的单」下拉的名单；改了以后边框换色也要它（frameColor） */
   admins: Admin[];
   primaryAdminId: string | null;
+  /** 今天，服务端给的（分配小栏画线路时分过去 / 将来） */
+  today: string;
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -336,6 +341,8 @@ export default function InstantAssign({
       }
       // 资源清单里的东西（配这单、排序、显示全部）各有各的去处，还在编辑
       if (t.closest("#resource-panel")) return;
+      // 资源栏收起时浮在单子旁边的分配小栏（QuickAssignPopover），跟资源面板一个待遇
+      if (t.closest("[data-quick-assign]")) return;
       // 别的链接（侧边栏去别的页）：存了照常跳，请求是 keepalive 的
       if (link) return exit("save");
       if (t.closest("button, select, input, textarea, form, label, [aria-hidden], [data-bulk-bar]")) return;
@@ -443,6 +450,9 @@ export default function InstantAssign({
     }
   }, [draft, active]);
 
+  // 左边资源栏收起着：分配候选浮在这单旁边（QuickAssignPopover）
+  const panelCollapsed = useResourcePanelCollapsed();
+
   // 选中那一单的数据：服务端最新的那份，盖上还在后台存的改动
   const live = active ? editors[active] : null;
   if (live) lastData.current = live;
@@ -493,6 +503,17 @@ export default function InstantAssign({
       {createPortal(
         <AssignEditor key={editorKey} d={d} timeline={bandDays[d.band] ?? []} exitHref={exitHref} />,
         grid
+      )}
+      {panelCollapsed && d.status !== "cancelled" && (
+        <QuickAssignPopover
+          key={`quick-${d.orderId}`}
+          orderId={d.orderId}
+          need={d.need}
+          candidates={candidates}
+          resourceOf={(id) => getPanelData()?.allResources.find((s: any) => s.id === id)}
+          bookingsOf={(id) => getPanelData()?.bookingsByResource[id] ?? []}
+          today={today}
+        />
       )}
       <AssigningBar
         key={d.orderId}

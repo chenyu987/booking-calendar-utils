@@ -16,7 +16,7 @@ import { parseCount } from "@/lib/party";
 import { statusColor, statusOptions } from "@/lib/orderStatus";
 import { isUnknownLocation, locationHintFor } from "@/lib/locations";
 import MobileDateInput from "./MobileDateInput";
-import { nameCandidates } from "@/lib/assignPanel";
+import { mobileCandidateOrder, nameCandidates } from "@/lib/assignPanel";
 import { refetchOrRefresh } from "./liveData";
 import { holderPhotoUrl } from "@/lib/holderPhoto";
 import type { Admin } from "@/lib/admins";
@@ -509,11 +509,14 @@ function AssignSection({
   // 已取消的不用分配（未确认的照样能配，跟桌面一样）
   const inactive = o.status === "cancelled";
 
-  // 候选：配得上、这个性别还有缺口的资源，推荐的排前面（桌面浮动条打名字分配同一份）
+  // 候选：配得上、这个性别还有缺口的资源（桌面浮动条打名字分配同一份），
+  // 排成 ★★ → ★ → 没星、每档按年龄（mobileCandidateOrder：手机上滑不动，有星的先摆出来）
   const candidates = useMemo(
     () =>
       panelOrder
-        ? nameCandidates(panelOrder, model.modeResources, Object.fromEntries(model.bookedDays), model.assignHistory)
+        ? mobileCandidateOrder(
+            nameCandidates(panelOrder, model.modeResources, Object.fromEntries(model.bookedDays), model.assignHistory)
+          )
         : [],
     [panelOrder, model]
   );
@@ -528,6 +531,10 @@ function AssignSection({
       (!sex || c.hint.startsWith(sex))
   );
   const bothSexes = need.maleGap > 0 && need.femaleGap > 0;
+  // 默认只列前几张，底下一个「展开」（2026-12-11 用户要的：不要下面一大长串）。搜名字时全列
+  const [expanded, setExpanded] = useState(false);
+  const searching = q.trim() !== "";
+  const visible = expanded || searching ? shown : shown.slice(0, MOBILE_CANDIDATE_LIMIT);
   // 「撤掉」点了一下、等着再点一下确认的那个资源。3 秒不点就变回来（别让一个红按钮一直挂着）
   const [confirming, setConfirming] = useState<string | null>(null);
   useEffect(() => {
@@ -663,7 +670,7 @@ function AssignSection({
             </div>
           )}
           <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-            {shown.slice(0, 30).map((c) => (
+            {visible.map((c) => (
               // 点整行就配上（2026-12-01 用户定的：不要单独的按钮）。点照片是放大看，不配
               <button
                 type="button"
@@ -691,15 +698,28 @@ function AssignSection({
                 {busy === c.id ? (
                   <span style={{ fontSize: 13, color: "var(--text-muted)" }}>分配中…</span>
                 ) : (
-                  // 推荐的只留一颗金星（nameCandidates 的提示里带「★ 推荐」的就是）
-                  c.hint.includes("★") && <span style={{ color: "var(--warn)", fontSize: 15, flexShrink: 0 }}>★</span>
+                  // 跟电脑版资源清单一样：★★ = 这个客人租过这个资源，★ = 推荐
+                  c.stars > 0 && (
+                    <span style={{ color: "var(--warn)", fontSize: 15, flexShrink: 0 }}>{c.stars === 2 ? "★★" : "★"}</span>
+                  )
                 )}
               </button>
             ))}
-            {shown.length > 30 && (
-              <div style={{ fontSize: 13, color: "var(--text-muted)", textAlign: "center", padding: 6 }}>
-                还有 {shown.length - 30} 张，搜名字缩小范围
-              </div>
+            {!searching && shown.length > MOBILE_CANDIDATE_LIMIT && (
+              <button
+                type="button"
+                onClick={() => setExpanded((x) => !x)}
+                style={{
+                  fontSize: 14,
+                  color: "var(--text-muted)",
+                  background: "none",
+                  border: "none",
+                  padding: "8px 0",
+                  textAlign: "center",
+                }}
+              >
+                {expanded ? "收起" : `展开剩下 ${shown.length - MOBILE_CANDIDATE_LIMIT} 张`}
+              </button>
             )}
           </div>
         </>
@@ -825,6 +845,9 @@ function Avatar({
 
 // 资源那一条右边的两个图标按钮（复制、撤掉）：**一样大、任何状态下都不变大小**
 // （2026-12-03 用户说的：点前点后别变大小）。状态只换图标和颜色
+/** 手机分配候选默认列几张，多的收起来（一屏大概放得下这么多） */
+const MOBILE_CANDIDATE_LIMIT = 12;
+
 const ICON_BTN: React.CSSProperties = {
   width: 36,
   height: 36,

@@ -12,8 +12,8 @@
 export const HOLD_MS = 1400;
 /** 然后用多久淡到全透明 */
 export const FADE_MS = 5000;
-/** 显出来时的不透明度 */
-export const PEAK_ALPHA = 0.1;
+/** 显出来时的不透明度。0.1 → 0.16：用户说再深一点点（2026-12-11）；以前嫌太深过，别一下加太多 */
+export const PEAK_ALPHA = 0.16;
 
 /** 距上一次滚动过了多久 → 这会儿滚动条该多不透明 */
 export function fadeAlpha(

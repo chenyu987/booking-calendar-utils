@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { gapFor, nameCandidates, resourceOpenFor, type PanelOrder } from "./assignPanel";
+import { gapFor, mobileCandidateOrder, nameCandidates, resourceOpenFor, type NameCandidate, type PanelOrder } from "./assignPanel";
 
 const order: PanelOrder = {
   id: "o1",
@@ -60,5 +60,22 @@ describe("nameCandidates：浮动条里打名字能叫出哪些资源", () => {
   });
   it("没名字的资源叫不出来（打字匹配不到它）", () => {
     expect(nameCandidates(order, [card({ holder_name: "  " })], {}, [])).toEqual([]);
+  });
+});
+
+describe("mobileCandidateOrder：手机分配候选 ★★ → ★ → 没星，每档按年龄", () => {
+  const c = (id: string, stars: 0 | 1 | 2, dateOfBirth: string | null): NameCandidate => ({
+    id, name: id, hint: "", score: 0, stars, dateOfBirth,
+  });
+  it("星多的在前，同一档年龄小的在前，没生日的沉到这一档最后", () => {
+    const got = mobileCandidateOrder([
+      c("none-old", 0, "1980-01-01"),
+      c("one-old", 1, "1985-01-01"),
+      c("none-young", 0, "2000-01-01"),
+      c("two", 2, "1970-01-01"),
+      c("one-nodob", 1, null),
+      c("one-young", 1, "1999-01-01"),
+    ]);
+    expect(got.map((x) => x.id)).toEqual(["two", "one-young", "one-old", "one-nodob", "none-young", "none-old"]);
   });
 });

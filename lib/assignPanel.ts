@@ -8,7 +8,8 @@
 // assignBlockReason，分配的 route 再验一遍）。所以这里漏放一张不要紧，但别多放。
 
 import { calcAge } from "@/lib/age";
-import { recommendResources, type PastUse, type Scored } from "@/lib/recommend";
+import { isTwoStar, recommendResources, type PastUse, type Scored } from "@/lib/recommend";
+import { compareResources, DEFAULT_RESOURCE_SORT } from "@/lib/resourceSort";
 import { coversOrder, itemConflictReason } from "@/lib/resourceStatus";
 
 /** 选中的那一单，算资源清单和候选要的那几样。服务端每一单算一份，可序列化 */
@@ -72,6 +73,34 @@ export function recommendationsFor(
   );
 }
 
+export type NameCandidate = {
+  id: string;
+  name: string;
+  hint: string;
+  score: number;
+  stars: 0 | 1 | 2;
+  dateOfBirth: string | null;
+};
+
+/**
+ * 手机分配面板的候选顺序（2026-12-11 用户定的）：★★ 最前，然后 ★，然后没星的；
+ * 每一档里按年龄（跟电脑版资源清单的默认排序同一份 compareResources）。
+ *
+ * **跟电脑版不一样是故意的**：电脑版只把 ★★ 提上去（twoStarFirst，★ 太多、提了打乱年龄顺序），
+ * 但电脑版整列看得见；手机上一屏只放得下几张、往下滑很累，有星的得先摆出来
+ */
+export function mobileCandidateOrder(list: NameCandidate[]): NameCandidate[] {
+  const byAge = compareResources(DEFAULT_RESOURCE_SORT);
+  return [...list].sort(
+    (a, b) =>
+      b.stars - a.stars ||
+      byAge(
+        { dateOfBirth: a.dateOfBirth, name: a.name, timesBooked: 0, daysBooked: 0 },
+        { dateOfBirth: b.dateOfBirth, name: b.name, timesBooked: 0, daysBooked: 0 }
+      )
+  );
+}
+
 /**
  * 顶上浮动条里「输入物主名字分配」的候选：配得上、这个性别还有缺口的资源，推荐的排前面。
  * 用全部资源（不是左边筛选后的）：打名字本来就是绕开左边筛选的快捷方式
@@ -81,7 +110,7 @@ export function nameCandidates(
   allResources: any[],
   bookedDays: Record<string, string[]>,
   history: PastUse[]
-): { id: string; name: string; hint: string; score: number }[] {
+): NameCandidate[] {
   const assigned = new Set(order.assignedResourceIds);
   const ok = allResources.filter(
     (s: any) =>
@@ -93,7 +122,7 @@ export function nameCandidates(
   const assignedProviderIds = allResources.filter((s: any) => assigned.has(s.id)).map((s: any) => s.provider_id);
   const scored = recommendationsFor(order, ok, bookedDays, history, assignedProviderIds);
   return ok
-    .map((s: any) => ({
+    .map((s: any): NameCandidate => ({
       id: s.id,
       name: (s.holder_name ?? "").trim(),
       hint: [
@@ -105,6 +134,9 @@ export function nameCandidates(
         .filter(Boolean)
         .join(" · "),
       score: scored.get(s.id)?.score ?? 0,
+      // ★★ = 这个客人租过这个资源；★ = 推荐（最近一次同一片区域、年龄对得上）
+      stars: isTwoStar(scored.get(s.id)) ? 2 : scored.get(s.id)?.top ? 1 : 0,
+      dateOfBirth: s.holder_date_of_birth ?? null,
     }))
     .filter((c) => c.name)
     .sort((a, b) => b.score - a.score);

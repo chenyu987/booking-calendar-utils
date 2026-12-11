@@ -936,7 +936,7 @@ test.describe("按管理员筛 / 管理员的边框颜色", () => {
     expect(plain.shadow).not.toContain("inset");
 
     // 图例只列 Admin1
-    await expect(page.locator("[data-admin-legend]")).toHaveText(["Admin1 的单"]);
+    await expect(page.locator("[data-admin-legend]")).toHaveText(["L Alpha"]);
 
     // 选中 Admin1 的单：颜色还在，而且加重了（往里叠一层）
     await gotoOverview(page, `?assign=${MAIN}`);
@@ -1647,8 +1647,9 @@ test("资源清单：收起筛选后清单跟着长高，底下不留空", async
       return Math.round(window.innerHeight - 10 - (el.getBoundingClientRect().top + max));
     });
   await expect.poll(gap).toBe(0);
-  await page.getByTitle("收起筛选").click();
-  await expect(page.getByTitle("展开筛选")).toBeVisible();
+  // exact：标题行那个开关叫「收起筛选和图例」，不精确匹配会两个都对上
+  await page.getByTitle("收起筛选", { exact: true }).click();
+  await expect(page.getByTitle("展开筛选", { exact: true })).toBeVisible();
   // 之前：整页高度没变 → 没重算 → maxHeight 停在展开时的矮值，底下空一截（gap ≈ 筛选表单的高度）
   await expect.poll(gap).toBe(0);
 });
@@ -1664,10 +1665,10 @@ test("排期总览：日历底边一直贴着窗口底，收起 / 展开筛选�
   await expect.poll(gap).toBe(10);
 
   // 标题旁「筛选」：统计 / 筛选 / 图例一起收起来，日历往上挪 —— 得跟着长高
-  await page.getByTitle("收起统计、筛选和图例").click();
-  await expect(page.getByTitle("展开统计、筛选和图例")).toBeVisible();
+  await page.getByTitle("收起筛选和图例").click();
+  await expect(page.getByTitle("展开筛选和图例")).toBeVisible();
   await expect.poll(gap).toBe(10);
-  await page.getByTitle("展开统计、筛选和图例").click();
+  await page.getByTitle("展开筛选和图例").click();
   await expect.poll(gap).toBe(10);
 
   await page.setViewportSize({ width: 1600, height: 700 });
@@ -1748,4 +1749,50 @@ test("资源清单搜物主姓名：一个字一个字敲，焦点不丢、字�
   await page.getByRole("link", { name: "清除", exact: true }).first().click();
   await expect(page).not.toHaveURL(/[?&]q=/);
   await expect(box).toHaveValue("");
+});
+
+// 左边资源栏收起时点一单：分配候选浮在这单旁边，点一下就配上（2026-12-11 用户要的）
+test.describe("资源栏收起时的分配小栏", () => {
+  test("收起时点一单：旁边出小栏，点一个资源就配上；配齐了小栏收掉", async ({ page }) => {
+    await page.context().addCookies([{ name: "resource_panel_collapsed", value: "1", url: E2E_BASE }]);
+    await gotoOverview(page);
+    await page.locator(`a[data-order-id="${MAIN}"]`).first().click();
+    const pop = page.locator(`[data-quick-assign="${MAIN}"]`);
+    await expect(pop).toBeVisible();
+    // 贴在编辑框旁边，不压在它身上
+    const ed = (await page.locator(`[data-assign-editor="${MAIN}"]`).boundingBox())!;
+    const box = (await pop.boundingBox())!;
+    expect(box.x >= ed.x + ed.width || box.x + box.width <= ed.x).toBe(true);
+    // 主角缺一张男资源：jordan 是候选、带推荐星；女资源配齐了，sara 不出现
+    const jordan = pop.locator('[data-quick-candidate="jordan doe"]');
+    await expect(jordan).toContainText("★");
+    await expect(pop.locator('[data-quick-candidate="sara lee"]')).toHaveCount(0);
+    // 每个资源底下是它的线路（之前去过哪儿）：jordan 之前那单去的 locbn
+    await expect(jordan.locator("[data-quick-trace]")).toContainText("locbn");
+    // 有星的在前：jordan（★）排在 zolan（没星）前面；没有搜索框（2026-12-11 用户让去掉）
+    await expect(pop.locator("[data-quick-candidate]")).toHaveText([/jordan doe/, /zolan/]);
+    await expect(pop.locator("input")).toHaveCount(0);
+    // 点小栏里的东西不算「点到外面」，分配态还在
+    await pop.getByText("分配", { exact: true }).click();
+    await expect(page.locator(`[data-assign-editor="${MAIN}"]`)).toBeVisible();
+    try {
+      await jordan.click();
+      // 男女都配齐了 → 小栏没事可做，收掉；编辑框还在（接着能改别的）
+      await expect(pop).toHaveCount(0);
+      await expect(page.locator(`[data-assign-editor="${MAIN}"]`)).toBeVisible();
+    } finally {
+      // 内存假库是各条测试共用的：撤回去，别让后面的测试看到 jordan 已经配上了
+      await page.request.post(`${E2E_BASE}/admin/overview/assign`, {
+        data: { order_id: MAIN, resource_id: "s-male", op: "remove" },
+      });
+    }
+  });
+
+  test("资源栏展开着就不出小栏（左边清单已经在了）", async ({ page }) => {
+    await page.context().addCookies([{ name: "resource_panel_collapsed", value: "0", url: E2E_BASE }]);
+    await gotoOverview(page);
+    await page.locator(`a[data-order-id="${MAIN}"]`).first().click();
+    await expect(page.locator(`[data-assign-editor="${MAIN}"]`)).toBeVisible();
+    await expect(page.locator("[data-quick-assign]")).toHaveCount(0);
+  });
 });

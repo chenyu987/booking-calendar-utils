@@ -48,6 +48,22 @@ export function occupiesCard(status: string | null | undefined): boolean {
   return status !== "cancelled";
 }
 
+/**
+ * 一单配上的那几个资源怎么排：男的在前、女的在后（性别没填的最后），同性别按持有人名字。
+ * 跟「复制全部」的 男1 / 女1 一个顺序（lib/holderDoc.ts）。
+ *
+ * 不能用库里回来的顺序：order_assignments 主键是随机 uuid，嵌套查询不保证顺序，
+ * 实时更新合进来一次还可能换个排法 —— 手机上看着就是男女乱跳（2026-12-11 用户报的）
+ */
+export function sortAssignedCards<T extends { holder_gender?: string | null; holder_name?: string | null }>(cards: T[]): T[] {
+  const rank = (g: string | null | undefined) => (g === "male" ? 0 : g === "female" ? 1 : 2);
+  return [...cards].sort(
+    (a, b) =>
+      rank(a.holder_gender) - rank(b.holder_gender) ||
+      (a.holder_name ?? "").trim().localeCompare((b.holder_name ?? "").trim(), "zh")
+  );
+}
+
 /** order_assignments 带 orders(demand_days, status) 查回来的那几行 → 占掉的日子（取消的单不算） */
 export function occupiedDays(
   rows: { orders?: { demand_days?: string[] | null; status?: string | null } | null }[]

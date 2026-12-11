@@ -46,7 +46,6 @@ test.describe("手机窄屏", () => {
       // 内容区的宽度就是整个屏宽（原来只剩二十来像素）
       expect(box.width).toBeGreaterThanOrEqual(388);
       await expect(page.locator(".admin-nav")).toBeHidden();
-      for (const h of await page.locator(".band-days-handle").all()) await expect(h).toBeHidden();
       // 整页不横着滑：宽东西在内容区里自己滑
       const docWidth = await page.evaluate(() => document.documentElement.scrollWidth);
       expect(docWidth).toBeLessThanOrEqual(390);

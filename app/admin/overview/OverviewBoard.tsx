@@ -20,6 +20,7 @@ import { useIsMobile } from "./useIsMobile";
 import { registerInstantFilter } from "@/app/admin/orders/FilterForm";
 import { overviewHref, parseOverviewQuery } from "@/lib/overviewQuery";
 import { RESOURCE_SORTS, type ResourceSort } from "@/lib/resourceSort";
+import { BLOCK_BASE_STYLE } from "./blockGeometry";
 
 // 排期总览的日历、资源清单、统计：**在浏览器里算、在浏览器里画**。
 // 服务端只把这一季的原始数据（OverviewRaw）和筛选、设置交下来，怎么排、排在哪、统计多少
@@ -54,7 +55,7 @@ import { RESOURCE_SORTS, type ResourceSort } from "@/lib/resourceSort";
 // 但也别贴到 0。
 const ROW_HEIGHT = 42;
 
-// COL_WIDTH 从 lib/bandDays 来 —— 右边竖条那边算「一行排得下几天」用的是同一个数，
+// COL_WIDTH 从 lib/bandDays 来 —— 算日历宽度（每行几天）用的是同一个数，
 // 各写一份迟早对不上（见那边的注释）
 // 日期带那一行的高度。**跟订单色块的 ROW_HEIGHT 是同一个数**：
 // 两边都是两行，高度对不上的话看着像没对齐。
@@ -125,8 +126,8 @@ export default function OverviewBoard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [raw, JSON.stringify(params), filterKey]
   );
-  const { noteByDay, timeline, bands, stats, instantEditors } = model;
-  const { season, isCurrentSeason, today } = params;
+  const { noteByDay, timeline, bands, instantEditors } = model;
+  const { today } = params;
   // 地址栏上 ?assign= 的那单（不在这季 / 被筛掉了就当没有）
   const assigningId = serverAssigningId && model.panelOrders[serverAssigningId] ? serverAssigningId : null;
   const serverAssigningIdForBands = assigningId;
@@ -183,18 +184,8 @@ export default function OverviewBoard({
         }
         toolbar={
           <>
-            <Stat label="本周订单数" value={String(stats.weekOrderCount)} />
-            <Stat label="本周流水" value={`$${stats.weekRevenue.toLocaleString()}`} />
-            <Stat label="本月流水" value={`$${stats.monthRevenue.toLocaleString()}`} />
-            <Stat
-              label={isCurrentSeason ? "本季流水" : `${season.label} 流水`}
-              value={`$${stats.seasonRevenue.toLocaleString()}`}
-            />
-            <Stat
-              label="本周未配齐"
-              value={String(stats.weekNotFullyAssigned)}
-              highlight={stats.weekNotFullyAssigned > 0}
-            />
+            {/* 原来最前面是一排统计数字（本周订单数 / 本周 · 本月 · 本季流水 / 本周未配齐），
+                2026-12-11 用户说下面已经有了、去掉了 */}
             {filters}
 
             {legend}
@@ -258,6 +249,11 @@ export default function OverviewBoard({
                   // peak 盖过周末的橙色：限制资源那几天根本进不了场，
                   // 比「这天是周末」要紧得多
                   const peak = isPeakDate(d);
+                  // 今天：**只有日期数字包进一块实底小圆角块**，别的跟其他日子一样（2026-12-11 用户定的。
+                  // 原来是一道黑粗底线，嫌丑；改成胶囊 + 整格淡底色 + 同色粗底线又嫌太重，只留胶囊）。
+                  // 颜色用 --day-pick（每天轮换的强调色，手机日期条上的「今天」也是它）。
+                  // 胶囊上下不加内边距：格子高度不能变（日期带和色块一样高，e2e 盯着）
+                  const isToday = d === today;
                   return (
                     <div
                       key={d}
@@ -275,10 +271,12 @@ export default function OverviewBoard({
                         // 高度却对不上，看着像没对齐
                         padding: "2px 6px",
                         background: peak ? "var(--peak-bg)" : weekend ? "var(--weekend-bg)" : "var(--surface-2)",
-                        borderBottom:
-                          d === today ? "2px solid var(--text)" : "1px solid var(--border)",
+                        borderBottom: "1px solid var(--border)",
+                        // 今天：整格一圈强调色细边框（内阴影，不占尺寸），圆角跟订单色块一样
+                        boxShadow: isToday ? "inset 0 0 0 1.5px var(--day-pick)" : undefined,
+                        borderRadius: isToday ? BLOCK_BASE_STYLE.borderRadius : undefined,
                         fontSize: 12,
-                        color: peak ? "var(--peak)" : weekend ? "var(--warn)" : "var(--text-muted)",
+                        color: isToday ? "var(--day-pick)" : peak ? "var(--peak)" : weekend ? "var(--warn)" : "var(--text-muted)",
                         // 竖着滚的时候日期条黏在顶上，不然滚下去就不知道是哪天了。
                         // zIndex 要压过订单色块（1）和空白选框（0）
                         position: "sticky",
@@ -286,7 +284,7 @@ export default function OverviewBoard({
                         zIndex: 3,
                       }}
                     >
-                      <div style={{ fontWeight: 500 }}>{date}</div>
+                      <div style={{ fontWeight: isToday ? 700 : 500 }}>{date}</div>
                       {/* 周几和当天备注挤同一行，备注靠右 —— 原来备注单占第三行，
                           一屏上二三十列每列都空着一条，整条日期带白白高出一截。
                           高度 17 是按「编辑时那个输入框」给的（15 的行高 + 1px 边框
@@ -303,6 +301,7 @@ export default function OverviewBoard({
                       >
                         <span style={{ flexShrink: 0 }}>
                           {weekday}
+                          {isToday && " · 今天"}
                           {peak && " · peak"}
                         </span>
                         <span style={{ flex: "1 1 0", minWidth: 0 }}>
@@ -336,25 +335,8 @@ export default function OverviewBoard({
         // 浮动条「打名字分配」的候选不在这儿传数据：跟左边资源清单共用一份（assignSelection.ts）
         admins={params.admins}
         primaryAdminId={params.primaryAdminId}
+        today={today}
       />
     </>
-  );
-}
-
-function Stat({ label, value, highlight }: { label: string; value: string; highlight?: boolean }) {
-  return (
-    // ov-foldable：标题旁「筛选」收起时跟筛选、图例一起藏掉（FiltersToggle）
-    <div className="ov-foldable">
-      <div style={{ fontSize: 12, color: "var(--text-faint)" }}>{label}</div>
-      <div
-        style={{
-          fontSize: 20,
-          fontWeight: 500,
-          color: highlight ? "var(--warn)" : "var(--text)",
-        }}
-      >
-        {value}
-      </div>
-    </div>
   );
 }

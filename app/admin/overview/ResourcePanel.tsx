@@ -119,7 +119,7 @@ export default function ResourcePanel({
   // 选中的是哪一单：当场选的优先（点了就换，不等服务端），没有就是 ?assign= 那一单
   const selectedId = useAssignSelection(serverAssigningId);
   // 浮动条（InstantAssign）点下去时来取这一份，见 assignSelection.ts
-  publishPanelData({ orders, allResources, bookedDays, history: assignHistory, usesByResource });
+  publishPanelData({ orders, allResources, bookedDays, history: assignHistory, usesByResource, bookingsByResource });
   const byId = new Map(allResources.map((s: any) => [s.id, s]));
   const resources = resourceIds.map((id) => byId.get(id)).filter(Boolean) as any[];
   const assigningOrder = selectedId ? orders[selectedId] ?? null : null;

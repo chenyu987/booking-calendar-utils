@@ -85,6 +85,22 @@ describe("buildOverview", () => {
     expect(blockA.d.cards[0].clashTitle).toContain("客人b");
   });
 
+  it("一单配的资源男在前女在后（库里回来的顺序是乱的；手机分配面板照这个顺序列）", () => {
+    const card = (id: string, name: string, g: string) => ({
+      id, holder_name: name, holder_gender: g, item_type: "alpha", validity: "{(,)}", status: "active",
+    });
+    const resources = [card("f1", "Amy", "female"), card("m1", "Tom", "male"), card("f2", "Zoe", "female"), card("m2", "Bob", "male")];
+    const m = buildOverview(
+      raw(
+        [order("a", ["2026-12-01"], { male_count: 2, female_count: 2, order_assignments: [{ resource_id: "f2" }, { resource_id: "m1" }, { resource_id: "f1" }, { resource_id: "m2" }] })],
+        { resources }
+      ),
+      params()
+    );
+    expect(m.assignedTo.get("a")!.map((s: any) => s.id)).toEqual(["m2", "m1", "f1", "f2"]);
+    expect(m.instantEditors["a"].cards.map((c) => c.id)).toEqual(["m2", "m1", "f1", "f2"]);
+  });
+
   it("资源的路线不算取消了的单", () => {
     const resources = [{ id: "s1", holder_name: "E", holder_gender: "female", validity: "{(,)}", status: "active" }];
     const m = buildOverview(

@@ -47,8 +47,8 @@ export default function FiltersToggle({
         className="ov-filter-btn"
         onClick={toggle}
         aria-expanded={!collapsed}
-        aria-label={collapsed ? "展开统计、筛选和图例" : "收起统计、筛选和图例"}
-        title={collapsed ? "展开统计、筛选和图例" : "收起统计、筛选和图例"}
+        aria-label={collapsed ? "展开筛选和图例" : "收起筛选和图例"}
+        title={collapsed ? "展开筛选和图例" : "收起筛选和图例"}
         style={{
           position: "relative",
           display: "inline-flex",

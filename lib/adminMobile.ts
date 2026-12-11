@@ -6,7 +6,6 @@
 //   · 侧边栏变成左边滑出来的抽屉，开关浮在页面标题左边（原来是 ☰，2026-12-04 换成了 logo 图标；开关状态在 ResizableNav）。
 //     原来顶上单独一条「☰ Admin 后台」顶栏，占一行又没内容，2026-12-02 用户让去掉：
 //     ☰ 绝对定位在内容区左上角，跟标题同一行，每页的 h1 往右让出位置
-//   · 排期总览日历右边那根改每行几天的竖条藏掉（手指拖不动）
 //   · 内容占满宽度；宽表格包 <MobileScroll>，在自己的框里横滑，不把整页撑宽
 //
 // 只有 CSS、只在 @media 里：桌面上一条规则都不命中，样子一点不变。
@@ -34,7 +33,7 @@ export const ADMIN_MOBILE_CSS = [
   ".nav-brand{zoom:1.3}",
   ".admin-nav > div > div:not(:first-of-type){margin-bottom:16px!important}",
   ".admin-nav-backdrop[data-open]{display:block!important;position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.35)}",
-  ".admin-nav-handle,.band-days-handle{display:none!important}",
+  ".admin-nav-handle{display:none!important}",
   ".admin-main{overflow-x:auto}",
   // 宽表格包在 <MobileScroll> 里（app/admin/MobileScroll.tsx）：表格保持自己要的宽度，
   // 在框里左右滑；表格外面的标题、表单照屏宽排、会换行
@@ -52,7 +51,7 @@ export const ADMIN_MOBILE_CSS = [
   // 筛选展开时自己带下边距，收起时整个没了、不留空
   ".ov-titlebar{align-items:center!important;row-gap:8px;column-gap:8px!important;flex-wrap:nowrap!important}.ov-titlebar h1{margin-top:0!important;margin-bottom:0!important;white-space:nowrap}",
   // 标题行右边：筛选图标在左、切换人的胶囊在最右（2026-12-05 用户要的）。手机上筛选只留图标，有筛选生效时右上角小数字
-  ".ov-tools{order:2;margin-left:auto}.ov-admin{order:3}",
+  ".ov-tools{order:2;margin-left:auto}.ov-admin{order:3;margin-left:0!important}",
   ".ov-filter-text{display:none}.ov-filter-btn{padding:0!important;width:32px}.ov-filter-badge{display:block!important}",
   ".ov-filters{margin-bottom:10px}",
   // Provider 管理「新增」那排的「地址 ▾」浮出来的小面板：桌面上贴着按钮往右长 260px，手机上按钮换行到靠右，

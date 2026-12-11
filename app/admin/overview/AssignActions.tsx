@@ -259,7 +259,8 @@ export function AssignByNameInput({
             }
           }}
           placeholder={
-            candidates.length === 0 ? "没有可配的资源" : `输入物主名字（${candidates.length} 张可配）`
+            // 框缩短了（140 → 96，2026-12-11 用户嫌长），提示也跟着短，不然被截一半
+            candidates.length === 0 ? "没有可配的资源" : `物主名（${candidates.length}）`
           }
           title={
             notFound
@@ -267,7 +268,7 @@ export function AssignByNameInput({
               : "打一半就行，能唯一对上一个资源时回车直接配上"
           }
           style={{
-            width: 140,
+            width: 96,
             fontSize: 12,
             padding: "3px 6px",
             borderRadius: 4,

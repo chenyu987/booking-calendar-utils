@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from "react";
 import { MOBILE_BREAKPOINT } from "@/lib/adminMobile";
 
 // 资源面板的外壳，带一个收起/展开的按钮。
@@ -12,6 +12,26 @@ import { MOBILE_BREAKPOINT } from "@/lib/adminMobile";
 //
 // id 必须留在最外层：InstantAssign 靠 #resource-panel 判断"点在面板里
 // 不算点到外面"，不然点筛选、点收起按钮都会把分配模式弹出去。
+// 收没收起，别的组件也要知道：收起时点一单，分配小栏浮在那单旁边（QuickAssignPopover）。
+// 模块级 + 订阅，跟 assignSelection.ts 一个做法（中间隔着服务端组件，context 穿不过去）
+let collapsedNow = false;
+const listeners = new Set<() => void>();
+function setCollapsedStore(v: boolean) {
+  if (collapsedNow === v) return;
+  collapsedNow = v;
+  listeners.forEach((l) => l());
+}
+export function useResourcePanelCollapsed(): boolean {
+  return useSyncExternalStore(
+    (l) => {
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
+    () => collapsedNow,
+    () => false
+  );
+}
+
 export default function CollapsibleResourcePanel({
   initialCollapsed,
   expandedWidth,
@@ -22,6 +42,7 @@ export default function CollapsibleResourcePanel({
   children: React.ReactNode;
 }) {
   const [collapsed, setCollapsed] = useState(initialCollapsed);
+  useLayoutEffect(() => setCollapsedStore(collapsed), [collapsed]);
 
   // 手机上展开的面板会盖住日历，所以手机上**没自己选过**就默认收起。
   // 选过（cookie 里有值）就照用户的来。只在挂载时看一次，不跟着窗口宽度来回变

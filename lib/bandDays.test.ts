@@ -3,8 +3,6 @@ import {
   clampBandDays,
   bandDaysForWidth,
   widthForBandDays,
-  dragDelta,
-  autoStepSpeed,
   COL_WIDTH,
   COL_GAP,
   MIN_BAND_DAYS,
@@ -75,71 +73,11 @@ describe("widthForBandDays", () => {
   });
 });
 
-describe("dragDelta", () => {
-  const step = COL_WIDTH + COL_GAP;
-
-  it("往左拖一列宽就少一天，往右就多一天", () => {
-    expect(dragDelta(-step)).toBe(-1);
-    expect(dragDelta(step)).toBe(1);
-    expect(dragDelta(-3 * step)).toBe(-3);
-  });
-
-  it("没拖过半列不算，过了半列就跳一整天 —— 一列一列地吃", () => {
-    expect(dragDelta(-step * 0.4)).toBe(0);
-    expect(dragDelta(-step * 0.6)).toBe(-1);
-  });
-
-  it("缩小之后一列在屏幕上更窄，同样的位移吃掉更多天", () => {
-    expect(dragDelta(-3 * step, 1)).toBe(-3);
-    expect(dragDelta(-3 * step, 0.5)).toBe(-6);
-  });
-
-  it("坏值当没拖，不会莫名其妙改天数", () => {
-    expect(dragDelta(NaN)).toBe(0);
-    expect(dragDelta(-step, 0)).toBe(0);
-  });
-});
-
 describe("量不到宽度的时候", () => {
   it("宽度是 0 不能当成「只放得下 3 天」——那是页面没渲染，不是地方小", () => {
     expect(bandDaysForWidth(0)).toBe(DEFAULT_BAND_DAYS);
     expect(bandDaysForWidth(-100)).toBe(DEFAULT_BAND_DAYS);
     expect(bandDaysForWidth(NaN)).toBe(DEFAULT_BAND_DAYS);
-  });
-});
-
-describe("autoStepSpeed", () => {
-  const left = 400;
-  const right = 1600;
-
-  it("中间不动", () => {
-    expect(autoStepSpeed(1000, left, right)).toBe(0);
-  });
-
-  it("靠左边减、靠右边加", () => {
-    expect(autoStepSpeed(left + 10, left, right)).toBeLessThan(0);
-    expect(autoStepSpeed(right - 10, left, right)).toBeGreaterThan(0);
-  });
-
-  it("越往边上压越快，压满封顶", () => {
-    const shallow = autoStepSpeed(left + 50, left, right);
-    const deep = autoStepSpeed(left + 5, left, right);
-    expect(Math.abs(deep)).toBeGreaterThan(Math.abs(shallow));
-    // 拖出边界外面不会越来越快到失控
-    expect(autoStepSpeed(left - 9999, left, right)).toBe(
-      autoStepSpeed(left - 56, left, right)
-    );
-  });
-
-  it("刚进触发区就有速度，不是从 0 慢慢起", () => {
-    // 从 0 起的话手感是「压了半天没反应」
-    expect(Math.abs(autoStepSpeed(left + 55, left, right))).toBeGreaterThan(2);
-  });
-
-  it("坏参数一律不动", () => {
-    expect(autoStepSpeed(NaN, left, right)).toBe(0);
-    expect(autoStepSpeed(1000, 800, 800)).toBe(0);
-    expect(autoStepSpeed(1000, left, right, 0)).toBe(0);
   });
 });
 

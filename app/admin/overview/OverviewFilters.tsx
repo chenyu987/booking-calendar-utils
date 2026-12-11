@@ -3,6 +3,7 @@
 import { useSearchParams } from "next/navigation";
 import FilterForm from "@/app/admin/orders/FilterForm";
 import ItemModeSwitcher from "./ItemModeSwitcher";
+import PillSelect from "./PillSelect";
 import { CONTACT_FILTER_NONE, type Admin } from "@/lib/admins";
 import { LOCATION_OPTIONS, REGION_LABELS, type Region } from "@/lib/locations";
 import { STATUS_LABELS } from "@/lib/orderStatus";
@@ -22,7 +23,7 @@ export default function OverviewFilters({
   admins,
   primaryAdminId,
   itemMode,
-  selectStyle,
+  selectWidth,
 }: {
   seasonOptions: { key: string; label: string }[];
   currentSeasonKey: string;
@@ -31,7 +32,8 @@ export default function OverviewFilters({
   admins: Admin[];
   primaryAdminId: string | null;
   itemMode: ItemMode;
-  selectStyle: React.CSSProperties;
+  /** 几个筛选同一个宽度，一条线上对齐 */
+  selectWidth: number;
 }) {
   const sp = useSearchParams();
   const { orderFilter, hasOrderFilter } = parseOverviewQuery(sp, admins);
@@ -43,26 +45,26 @@ export default function OverviewFilters({
       <FilterForm action="/admin/overview" style={{ display: "flex", alignItems: "center", gap: 6 }}>
         {/* 看哪一季。放最前面：它决定读哪批数据，后面几个筛选都是在这一季里面再筛。
             今天这季的选项值是空的 —— 默认那档不写进 URL（FilterForm 会剔掉空值） */}
-        <select key={`season-${seasonParam}`} name="season" defaultValue={seasonParam} style={selectStyle} aria-label="季">
+        <PillSelect key={`season-${seasonParam}`} name="season" defaultValue={seasonParam} width={selectWidth} active={seasonParam !== ""} aria-label="季">
           {seasonOptions.map((s) => (
             <option key={s.key} value={s.key === currentSeasonKey ? "" : s.key}>
               {s.label}
               {s.key === currentSeasonKey ? "（本季）" : ""}
             </option>
           ))}
-        </select>
+        </PillSelect>
         {/* key 不能省：defaultValue 只在挂载时读一次，地址栏上的参数变了（建完新单把筛选清掉了、
             点了「清除」）而 DOM 节点被复用，下拉框会一直显示旧值。把值拼进 key，值一变就重新挂载 */}
-        <select key={`region-${orderFilter.region}`} name="region" defaultValue={orderFilter.region} style={selectStyle}>
+        <PillSelect key={`region-${orderFilter.region}`} name="region" defaultValue={orderFilter.region} width={selectWidth} active={orderFilter.region !== ""} aria-label="区域">
           <option value="">全部区域</option>
           {(Object.keys(REGION_LABELS) as Region[]).map((r) => (
             <option key={r} value={r}>
               {REGION_LABELS[r]}
             </option>
           ))}
-        </select>
+        </PillSelect>
         {/* 三个筛选共用固定宽度，一条线上对齐；选项只留 label（canonical 九成情况下是同一个词） */}
-        <select key={`mtn-${orderFilter.mtn}`} name="mtn" defaultValue={orderFilter.mtn} style={selectStyle}>
+        <PillSelect key={`mtn-${orderFilter.mtn}`} name="mtn" defaultValue={orderFilter.mtn} width={selectWidth} active={orderFilter.mtn !== ""} aria-label="地点">
           <option value="">全部地点</option>
           {LOCATION_OPTIONS.filter(
             (m) => (!orderFilter.region || m.region === orderFilter.region) && (!itemMode || m.item === itemMode)
@@ -71,18 +73,18 @@ export default function OverviewFilters({
               {m.label}
             </option>
           ))}
-        </select>
+        </PillSelect>
         {/* 按订单状态筛。选项顺序直接吃 STATUS_LABELS，跟图例、色块里的下拉框同一个源 */}
-        <select key={`ostatus-${orderFilter.status}`} name="ostatus" defaultValue={orderFilter.status} style={selectStyle}>
+        <PillSelect key={`ostatus-${orderFilter.status}`} name="ostatus" defaultValue={orderFilter.status} width={selectWidth} active={orderFilter.status !== ""} aria-label="状态">
           <option value="">全部状态</option>
           {Object.entries(STATUS_LABELS).map(([key, label]) => (
             <option key={key} value={key}>
               {label}
             </option>
           ))}
-        </select>
+        </PillSelect>
         {/* 这一单是哪个管理员的。名单跟标题旁边「当前身份」是同一份（admins 表） */}
-        <select key={`oadmin-${orderFilter.admin}`} name="oadmin" defaultValue={orderFilter.admin} style={selectStyle}>
+        <PillSelect key={`oadmin-${orderFilter.admin}`} name="oadmin" defaultValue={orderFilter.admin} width={selectWidth} active={orderFilter.admin !== ""} aria-label="管理员">
           <option value="">全部管理员</option>
           {admins.map((a) => (
             <option key={a.id} value={a.id}>
@@ -91,7 +93,7 @@ export default function OverviewFilters({
           ))}
           {/* 设了主要管理员之后，没写是谁的单都算他的，就不存在「没标」了 */}
           {!primaryAdminId && <option value={CONTACT_FILTER_NONE}>没标</option>}
-        </select>
+        </PillSelect>
         {hasOrderFilter && (
           <a
             href={overviewHref(sp, { region: "", mtn: "", ostatus: "", oadmin: "" })}
@@ -107,7 +109,7 @@ export default function OverviewFilters({
         )}
       </FilterForm>
       {/* 「全部 / Alpha / Beta」开关。存 cookie 不走 URL，所以放在表单外面（见 ItemModeSwitcher） */}
-      <ItemModeSwitcher mode={itemMode} style={selectStyle} />
+      <ItemModeSwitcher mode={itemMode} width={selectWidth} />
     </div>
   );
 }

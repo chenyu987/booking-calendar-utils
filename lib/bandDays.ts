@@ -1,12 +1,10 @@
-// 日历右边那根竖条（OutsideRail）：拖它决定日历每行排几天。往左拖 → 每行少几天，
-// 排不下的日子挤到下一行（不是被藏起来，也不是横着滚出去）。
-// （它原来还是「对外页面」那道帘子的手柄，2026-12-01 帘子去掉了，只剩改天数）
+// 日历每行排几天（设置弹框里改，存 cookie）。排不下的日子挤到下一行（不是被藏起来，也不是横着滚出去）。
+// 原来日历右边有一根拖了改天数的竖条（OutsideRail），2026-12-11 用户说是残留、去掉了
 //
 // **精确到天，不是到周。** 一行可以到周三结束、下一行从周四开始；
 // 跨着这条缝的单子在上下两行各画一截（渲染那边本来就是按段切的）。
 //
-// 每行的天数不是拖出来的一个独立数字，而是**量出来的**：日历那块地
-// 还剩多宽，就排得下几列。所以竖条那儿是一条硬边界 —— 排下的正好铺满，
+// 日历那块地的宽度按天数算（widthForBandDays），右边是一条硬边界 —— 排下的正好铺满，
 // 排不下的换行，不会有横向滚动条把日子藏到右边去。
 
 /**
@@ -17,7 +15,7 @@
  * 150 → 180：订单色块从三行压成两行之后，横着要放的东西变多了
  * （第一行：姓名·地点 · 状态 · 备注 · 金额）。一天的单子在 150 下已经挤到
  * 没法看，加宽 30px 换来的是每行都放得开。代价是一屏少看两天，
- * 但每行几天本来就是可调的（设置里，或者拖日历右边那根竖条）。
+ * 但每行几天本来就是可调的（设置里改）。
  */
 export const COL_WIDTH = 180;
 export const COL_GAP = 2;
@@ -77,46 +75,4 @@ export function bandDaysForWidth(availableCssPx: number, zoom = 1): number {
   }
   const usable = availableCssPx / zoom;
   return clampBandDays(Math.floor((usable + COL_GAP) / (COL_WIDTH + COL_GAP)));
-}
-
-/**
- * 拖了多远 → 天数加减几。
- * 往左拖一列宽就少一天，往右一样。用**相对位移**不是绝对位置：四周一行时
- * 日历比屏幕宽，手柄站的是可见区右边缘而不是最后一天右边，按绝对位置算的话
- * 一按下去天数就先跳一下。
- */
-export function dragDelta(
-  deltaX: number,
-  zoom = 1,
-  col = COL_WIDTH,
-  gap = COL_GAP
-): number {
-  if (!Number.isFinite(deltaX) || zoom <= 0) return 0;
-  // `|| 0` 是为了把 Math.round(-0.4) 的 -0 归一成 0：-0 参与后面的比较会
-  // 冒出 Object.is 那种意外
-  return Math.round(deltaX / ((col + gap) * zoom)) || 0;
-}
-
-/** 自动加减的触发区宽度：指针进到这块地的左右两头这么近，就开始连续变 */
-export const AUTO_EDGE = 56;
-/** 连续变的速度范围（天/秒）：刚进触发区慢，压到边上最快 */
-const AUTO_MIN_SPEED = 3;
-const AUTO_MAX_SPEED = 24;
-
-/**
- * 指针停在哪儿 → 每秒自动加减几天（负数是减）。不在触发区就是 0。
- */
-export function autoStepSpeed(
-  pointerX: number,
-  left: number,
-  right: number,
-  edge = AUTO_EDGE
-): number {
-  if (!Number.isFinite(pointerX) || right - left <= 0 || edge <= 0) return 0;
-  const ramp = (depth: number) =>
-    AUTO_MIN_SPEED + (AUTO_MAX_SPEED - AUTO_MIN_SPEED) * Math.min(1, depth / edge);
-  // 压到左边：减天数。超出边界外面也算，按压满算
-  if (pointerX < left + edge) return -ramp(left + edge - pointerX);
-  if (pointerX > right - edge) return ramp(pointerX - (right - edge));
-  return 0;
 }

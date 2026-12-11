@@ -24,7 +24,7 @@ import FiltersToggle from "./FiltersToggle";
 import { OVERVIEW_FILTERS_COOKIE, ZOOM_SLOT_ID, overviewHref, parseOverviewQuery } from "@/lib/overviewQuery";
 import { seasonOrdersQuery, resourcesQuery } from "@/lib/overviewData";
 import { parseSeasonKey, seasonOf, seasonsBetween, type Season } from "@/lib/season";
-import { pageTitleStyle, selectStyle } from "@/lib/adminStyles";
+import { pageTitleStyle } from "@/lib/adminStyles";
 
 export const dynamic = "force-dynamic";
 
@@ -32,7 +32,7 @@ export const dynamic = "force-dynamic";
 
 // 一条时间轴拉到底横着能滑很久，改成每 4 周折一段往下排（跟 Excel 里那张排期表一个思路）。
 // 段的起点对齐到周一，所以每段正好是 4 个完整自然周。
-// 每行几天：拖日历右边那根竖条、或者在设置里改（存 cookie，lib/bandDaysSetting.ts）。默认 28 天
+// 每行几天：在设置里改（存 cookie，lib/bandDaysSetting.ts）。默认 28 天
 // EXTRA_LANES / BAND_GAP 在 lib/bandDays.ts（匹配台那张日历共用同一份），
 // 最后一段多留的空行（EXTRA_LANES_LAST）在 lib/overviewModel.ts
 
@@ -58,20 +58,16 @@ async function deleteOrder(formData: FormData) {
   // 白等一个来回。跳转交给客户端，它点完就能立刻退出分配模式。
 }
 
-// 顶上那三个订单筛选（区域 / 地点 / 状态）共用一套尺寸 —— 宽度写死，
+// 顶上那几个订单筛选（区域 / 地点 / 状态 …）共用一个宽度 —— 写死，
 // 不让下拉框跟着最长选项撑开。同一个宽度只许有这一份（CLAUDE.md：
 // 「第二份数字和第二份样式是同一个 bug」）。
-// 110px 是量出来的：最长的那条默认值「RegionH」在 12px 下约 70px，
-// 加箭头和内边距还剩十几 px 余量 —— 留够余量，不是「刚好够」。
-const FILTER_SELECT_WIDTH = 110;
-const filterSelectStyle: React.CSSProperties = {
-  ...selectStyle,
-  fontSize: 12,
-  padding: "2px 4px",
-  width: FILTER_SELECT_WIDTH,
-  // 选项比框长的时候（地点的全称）截断，别把框顶开
-  textOverflow: "ellipsis",
-};
+// 120px：最长的那条默认值「RegionH」在 12px 下约 70px，胶囊左右内边距 + 箭头占 36px
+// （PillSelect），还剩十几 px 余量 —— 留够余量，不是「刚好够」。原来方框下拉是 110
+const FILTER_SELECT_WIDTH = 120;
+
+// 图例上管理员只写名字首字母：「L Alpha」「M Beta」「L Beta」（2026-12-11 用户要的，原来是「Admin1 的 Beta 单」太长）。
+// 全称在鼠标停上去的 title 里
+const legendInitial = (name: string) => name.trim().slice(0, 1).toUpperCase();
 
 export default async function OverviewPage(
   props: {
@@ -183,12 +179,12 @@ export default async function OverviewPage(
     // data-rendered-at：这一次渲染开始查库时的服务端时间。退出分配态时先画上去的新值，
     // 等到「存完之后才开始查库」的那次渲染到了才撤（blockPatch.ts 的 settledPatches）
     <main data-rendered-at={renderedAt}>
-      <div className="ov-titlebar" style={{ display: "flex", alignItems: "baseline", gap: 16, flexWrap: "wrap" }}>
+      {/* 标题 → 筛选 / 缩放 → 最右边是切换身份的胶囊（2026-12-11 用户要挪到右上角，手机版本来就在最右） */}
+      <div className="ov-titlebar" style={{ display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap" }}>
         <h1 style={pageTitleStyle}>排期总览</h1>
-        <AdminSwitcher admins={admins} currentId={currentAdmin?.id ?? null} />
         {/* 「筛选」和缩放包成一组：手机上标题行放不下，换行时两个一起换，不拆开 */}
         <span className="ov-tools" style={{ display: "inline-flex", alignItems: "center", gap: 12 }}>
-          {/* 收起下面的统计、筛选和图例（手机上它们占大半屏）。初始值服务端读 cookie，首屏不闪 */}
+          {/* 收起下面的筛选和图例（手机上它们占大半屏）。初始值服务端读 cookie，首屏不闪 */}
           <FiltersToggle
             initialCollapsed={(await cookies()).get(OVERVIEW_FILTERS_COOKIE)?.value === "1"}
             admins={admins}
@@ -197,6 +193,7 @@ export default async function OverviewPage(
           {/* 缩放下拉的位置，ZoomableCalendar portal 进来。紧挨着「筛选」：下面那排收起来它还在 */}
           <span id={ZOOM_SLOT_ID} />
         </span>
+        <AdminSwitcher admins={admins} currentId={currentAdmin?.id ?? null} />
       </div>
 
       {error && <p style={{ color: "crimson" }}>{error.message}</p>}
@@ -364,7 +361,7 @@ export default async function OverviewPage(
             admins={admins}
             primaryAdminId={primaryAdminId}
             itemMode={itemMode}
-            selectStyle={filterSelectStyle}
+            selectWidth={FILTER_SELECT_WIDTH}
           />
         }
         legend={
@@ -396,6 +393,7 @@ export default async function OverviewPage(
                 <span
                   key={a.id}
                   data-admin-legend={a.name}
+                  title={`${a.name} 的单（Alpha）`}
                   style={{
                     fontSize: 12,
                     padding: "3px 8px",
@@ -405,13 +403,17 @@ export default async function OverviewPage(
                     color: "var(--text-muted)",
                   }}
                 >
-                  {a.name} 的单
+                  {legendInitial(a.name)} Alpha
                 </span>
               );
             })}
           {/* Beta 的单边框一律青色；非主要管理员的 Beta 单青边里面再一圈他的颜色（lib/orderFrame.ts） */}
           <span
             data-beta-legend
+            title={(() => {
+              const primary = admins.find((a) => a.id === primaryAdminId);
+              return primary ? `${primary.name} 的 Beta 单` : "Beta 的单";
+            })()}
             style={{
               fontSize: 12,
               padding: "3px 8px",
@@ -423,7 +425,7 @@ export default async function OverviewPage(
           >
             {(() => {
               const primary = admins.find((a) => a.id === primaryAdminId);
-              return primary ? `${primary.name} 的 Beta 单` : "Beta 的单";
+              return primary ? `${legendInitial(primary.name)} Beta` : "Beta";
             })()}
           </span>
           {admins
@@ -432,6 +434,7 @@ export default async function OverviewPage(
               <span
                 key={a.id}
                 data-beta-admin-legend={a.name}
+                title={`${a.name} 的 Beta 单`}
                 style={{
                   fontSize: 12,
                   padding: "3px 8px",
@@ -441,7 +444,7 @@ export default async function OverviewPage(
                   color: "var(--text-muted)",
                 }}
               >
-                {a.name} 的 Beta 单
+                {legendInitial(a.name)} Beta
               </span>
             ))}
         </div>
