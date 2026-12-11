@@ -33,7 +33,12 @@ export default defineConfig({
     // 「添加到程序坞」的 Safari 应用是 WebKit：同一份 CSS 在它那儿高度不一样（金额框比一行字高 0.9px，
     // 进分配态「男…女…」整行往下掉，2026-12-10），Chromium 里量不出来。只跑「几何不许变」那一组，
     // 别的测时序 / 交互的没必要再跑一遍
-    { name: "webkit", use: { ...devices["Desktop Safari"] }, grep: /几何不许变/ },
+    //
+    // **只在本机（Mac）跑，GitHub 的 CI 上不跑**（2026-12-11）：Linux 上的 WebKit 用的是另一套字体，
+    // 「·」进出分配态横着差 0.7px —— Mac 上量是 0，用户的 Safari 跟 Mac 这套是同一个环境。
+    // #218 把它加进 CI 之后 main 上每次都红在这一条，部署被跳过、线上停了两天没人发现。
+    // 推送前钩子在 Mac 上跑全套，WebKit 这组照样拦得住
+    ...(process.env.CI ? [] : [{ name: "webkit", use: { ...devices["Desktop Safari"] }, grep: /几何不许变/ }]),
   ],
   webServer: {
     // 用 next start 跑构建产物，不用 dev：dev 每个页面首次访问都要现编译，
