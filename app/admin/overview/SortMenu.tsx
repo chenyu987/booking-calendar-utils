@@ -72,11 +72,12 @@ export default function SortMenu({
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          width: 24,
-          height: 24,
+          // 跟资源栏另外两个图标按钮（筛选、收起）一样 28 见方（CollapsibleResourcePanel 的 ICON_BTN）
+          width: 28,
+          height: 28,
           padding: 0,
           cursor: "pointer",
-          borderRadius: 6,
+          borderRadius: 8,
           // 不描边、不铺底色：旁边「筛选」那个按钮本来就有框，这儿再来一个
           // 就成了两个框并排，比它俩要表达的东西还抢眼。
           // 平时是一个纯图标，鼠标移上去才浮出一块底 —— 够说明它点得动了

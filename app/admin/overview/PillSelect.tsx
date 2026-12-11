@@ -8,9 +8,10 @@ export default function PillSelect({
   width,
   children,
   ...props
-}: React.SelectHTMLAttributes<HTMLSelectElement> & { active: boolean; width?: number }) {
+}: React.SelectHTMLAttributes<HTMLSelectElement> & { active: boolean; width?: number | "100%" }) {
   return (
-    <span style={{ position: "relative", display: "inline-flex", alignItems: "center", flexShrink: 0 }}>
+    // width="100%"：撑满所在那一格（资源栏的筛选是两列网格）
+    <span style={{ position: "relative", display: "inline-flex", alignItems: "center", flexShrink: 0, width: width === "100%" ? "100%" : undefined, minWidth: 0 }}>
       <select
         {...props}
         style={{

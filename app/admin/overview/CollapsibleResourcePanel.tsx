@@ -101,22 +101,13 @@ export default function CollapsibleResourcePanel({
             type="button"
             onClick={toggle}
             title="收起资源面板"
-            style={{
-              position: "absolute",
-              top: 0,
-              right: 0,
-              zIndex: 1,
-              fontSize: 12,
-              lineHeight: 1,
-              padding: "2px 6px",
-              cursor: "pointer",
-              border: "1px solid var(--border)",
-              borderRadius: 4,
-              background: "var(--surface-2)",
-              color: "var(--text-muted)",
-            }}
+            aria-label="收起资源面板"
+            className="panel-icon-btn"
+            style={{ ...ICON_BTN, position: "absolute", top: 0, right: 0, zIndex: 1 }}
           >
-            ‹ 收起
+            <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden>
+              <path d="M8.5 3.5 5 7l3.5 3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
           </button>
           {children}
         </div>
@@ -124,3 +115,19 @@ export default function CollapsibleResourcePanel({
     </aside>
   );
 }
+
+/** 资源栏里那几个纯图标按钮（收起、筛选、排序）一个样子：28 见方、不描边，鼠标停上去浮一块底（.panel-icon-btn:hover） */
+export const ICON_BTN: React.CSSProperties = {
+  display: "inline-flex",
+  alignItems: "center",
+  justifyContent: "center",
+  width: 28,
+  height: 28,
+  padding: 0,
+  flexShrink: 0,
+  cursor: "pointer",
+  border: "none",
+  borderRadius: 8,
+  background: "transparent",
+  color: "var(--text-muted)",
+};

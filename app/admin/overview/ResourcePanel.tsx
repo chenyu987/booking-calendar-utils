@@ -25,7 +25,8 @@ import {
 } from "@/lib/resourceStatus";
 import { recommendationsFor, resourceOpenFor, type PanelOrder } from "@/lib/assignPanel";
 import type { ResourceUse } from "@/lib/previousUse";
-import { inputStyle, selectStyle, buttonStyle, linkButtonStyle } from "@/lib/adminStyles";
+import { buttonStyle } from "@/lib/adminStyles";
+import PillSelect from "./PillSelect";
 
 // 排期总览左边的资源清单。
 //
@@ -150,10 +151,16 @@ export default function ResourcePanel({
 
   // 筛选收起时显示的摘要：只列跟默认不一样的那几项，
   // 不然收起来之后根本看不出物品为什么少了一半
+  // 搜索词不进摘要：它就写在常驻的搜索框里
   const filterSummary = [
-    filters.q ? `"${filters.q}"` : null,
     filters.item || null,
     filters.gender === "male" ? "男资源" : filters.gender === "female" ? "女资源" : null,
+    filters.sregion === "none"
+      ? "还没排过的"
+      : filters.sregion
+        ? `上次去过 ${REGION_LABELS[filters.sregion as Region] ?? filters.sregion}`
+        : null,
+    filters.smtn ? `上次去过 ${filters.smtn}` : null,
     filters.sstatus !== "active"
       ? filters.sstatus === "all"
         ? "全部挂牌"
@@ -162,15 +169,43 @@ export default function ResourcePanel({
   ]
     .filter(Boolean)
     .join(" · ");
+  // 筛选图标右上角那个数：几个下拉不在默认档（搜索不算，它自己就摆在那儿）
+  const activeCount = [
+    filters.item,
+    filters.gender,
+    filters.sregion,
+    filters.smtn,
+    filters.sstatus !== "active" ? filters.sstatus : "",
+  ].filter(Boolean).length;
 
   return (
     <CollapsibleResourcePanel
       initialCollapsed={initialCollapsed}
       expandedWidth={PANEL_WIDTH}
     >
-      <div style={{ fontSize: 14, fontWeight: 500, marginBottom: 8 }}>
-        资源 Resource（
-        {resources.length === total ? total : `${resources.length} / ${total}`}）
+      <style dangerouslySetInnerHTML={{ __html: PANEL_CSS }} />
+      {/* 标题一行：「资源」+ 张数，右上角是收起（CollapsibleResourcePanel 画的，绝对定位）。
+          高度跟收起按钮一样 28，竖着居中对齐；右边让出按钮的位置 */}
+      <div
+        style={{
+          display: "flex",
+          alignItems: "baseline",
+          gap: 8,
+          height: 28,
+          lineHeight: "28px",
+          paddingRight: 32,
+          marginBottom: 8,
+        }}
+      >
+        <span style={{ fontSize: 15, fontWeight: 600 }}>资源</span>
+        <span style={{ fontSize: 12, color: "var(--text-faint)", fontVariantNumeric: "tabular-nums" }}>
+          {resources.length === total ? `${total} 张` : `${resources.length} / ${total} 张`}
+        </span>
+        {hasFilter && (
+          <Link href={clearHref} style={{ fontSize: 12, color: "var(--text-muted)" }}>
+            清除
+          </Link>
+        )}
       </div>
 
       {loadError && (
@@ -188,17 +223,7 @@ export default function ResourcePanel({
         </p>
       )}
 
-      <CollapsibleFilters
-        initialCollapsed={filtersCollapsed}
-        hasFilter={hasFilter}
-        summary={filterSummary}
-        clearHref={clearHref}
-        sortSlot={<SortMenu current={sortBy} hrefFor={sortHrefs} />}
-      >
-      <FilterForm
-        action="/admin/overview"
-        style={{ display: "flex", flexDirection: "column", gap: 6 }}
-      >
+      <FilterForm action="/admin/overview">
         {assigningOrder && (
           <input type="hidden" name="assign" value={assigningOrder.id} />
         )}
@@ -206,98 +231,102 @@ export default function ResourcePanel({
         {orderRegion && <input type="hidden" name="region" value={orderRegion} />}
         {orderMtn && <input type="hidden" name="mtn" value={orderMtn} />}
         {season && <input type="hidden" name="season" value={season} />}
-        <SearchBox value={filters.q} />
-        <div style={{ display: "flex", gap: 6 }}>
-          <select
-            key={`item-${filters.item}`}
-            name="item"
-            defaultValue={filters.item}
-            style={{ ...selectStyle, flex: 1, minWidth: 0 }}
-          >
-            <option value="">全部资源</option>
-            <option value="beta">beta</option>
-            <option value="alpha">alpha</option>
-          </select>
-          <select
-            key={`gender-${filters.gender}`}
-            name="gender"
-            defaultValue={filters.gender}
-            style={{ ...selectStyle, flex: 1, minWidth: 0 }}
-          >
-            <option value="">男女不限</option>
-            <option value="male">男资源</option>
-            <option value="female">女资源</option>
-          </select>
-        </div>
-        {/* 上次去的区域。顶上按区域筛订单、这里按同一片筛资源，
-            就能只在「一直在这一片用」的资源里配 —— 资源的使用轨迹前后一致，
-            也正是推荐算法里「同一片区域」那条信号 */}
-        <div style={{ display: "flex", gap: 6 }}>
-          <select
-            key={`sregion-${filters.sregion}`}
-            name="sregion"
-            defaultValue={filters.sregion}
-            style={{ ...selectStyle, flex: 1, minWidth: 0 }}
-          >
-            <option value="">上次去哪都行</option>
-            {(Object.keys(REGION_LABELS) as Region[]).map((r) => (
-              <option key={r} value={r}>
-                上次去过 {REGION_LABELS[r]}
-              </option>
-            ))}
-            <option value="none">只看还没排过的</option>
-          </select>
-          {/* 具体到地点。选了「只看还没排过的」就没得筛了 —— 那批资源本来就没去过地点 */}
-          <select
-            key={`smtn-${filters.smtn}`}
-            name="smtn"
-            defaultValue={filters.smtn}
-            disabled={filters.sregion === "none"}
-            style={{ ...selectStyle, flex: 1, minWidth: 0 }}
-          >
-            <option value="">哪个地点都行</option>
-            {LOCATION_OPTIONS.filter(
-              (m) => !filters.sregion || m.region === filters.sregion
-            ).map((m) => (
-              <option key={m.value} value={m.value}>
-                {m.value} · {m.label}
-              </option>
-            ))}
-          </select>
-        </div>
-        {(filters.smtn || (filters.sregion && filters.sregion !== "none")) && (
-          <span style={{ fontSize: 11, color: "var(--text-faint)", marginTop: -2 }}>
-            还没排过的资源不受这条影响，一直显示
-          </span>
-        )}
-        <select
-          key={`sstatus-${filters.sstatus}`}
-          name="sstatus"
-          defaultValue={filters.sstatus}
-          style={{ ...selectStyle, width: "100%" }}
+        <CollapsibleFilters
+          initialCollapsed={filtersCollapsed}
+          hasFilter={hasFilter}
+          activeCount={activeCount}
+          summary={filterSummary}
+          search={<SearchBox value={filters.q} />}
+          sortSlot={<SortMenu current={sortBy} hrefFor={sortHrefs} />}
         >
-          {RESOURCE_STATUSES.map((st) => (
-            <option key={st} value={st}>
-              {RESOURCE_STATUS_LABELS[st]}
-            </option>
-          ))}
-          <option value="all">全部挂牌</option>
-        </select>
-        {/* 没有「筛选」按钮：选完就自动筛（FilterForm 干的），少点一下 */}
-        <div style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 12 }}>
-          {hasFilter ? (
-            <>
-              <span style={{ color: "var(--warn)" }}>{resources.length} 张</span>
-              <Link href={clearHref} style={linkButtonStyle}>
-                清除
-              </Link>
-            </>
-          ) : (
-            <span style={{ color: "var(--text-faint)" }}>选完自动筛</span>
+          {/* 没有「筛选」按钮：选完就自动筛（FilterForm 干的），少点一下。
+              下拉跟顶上那排一个样子（PillSelect），两列网格对齐 */}
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
+            <PillSelect
+              key={`item-${filters.item}`}
+              name="item"
+              defaultValue={filters.item}
+              active={!!filters.item}
+              width="100%"
+              aria-label="类型"
+            >
+              <option value="">全部类型</option>
+              <option value="beta">beta</option>
+              <option value="alpha">alpha</option>
+            </PillSelect>
+            <PillSelect
+              key={`gender-${filters.gender}`}
+              name="gender"
+              defaultValue={filters.gender}
+              active={!!filters.gender}
+              width="100%"
+              aria-label="男女"
+            >
+              <option value="">男女不限</option>
+              <option value="male">男资源</option>
+              <option value="female">女资源</option>
+            </PillSelect>
+            {/* 上次去的区域。顶上按区域筛订单、这里按同一片筛资源，
+                就能只在「一直在这一片用」的资源里配 —— 资源的使用轨迹前后一致，
+                也正是推荐算法里「同一片区域」那条信号 */}
+            <PillSelect
+              key={`sregion-${filters.sregion}`}
+              name="sregion"
+              defaultValue={filters.sregion}
+              active={!!filters.sregion}
+              width="100%"
+              aria-label="上次去的区域"
+            >
+              <option value="">上次去哪都行</option>
+              {(Object.keys(REGION_LABELS) as Region[]).map((r) => (
+                <option key={r} value={r}>
+                  上次去过 {REGION_LABELS[r]}
+                </option>
+              ))}
+              <option value="none">只看还没排过的</option>
+            </PillSelect>
+            {/* 具体到地点。选了「只看还没排过的」就没得筛了 —— 那批资源本来就没去过地点 */}
+            <PillSelect
+              key={`smtn-${filters.smtn}`}
+              name="smtn"
+              defaultValue={filters.smtn}
+              disabled={filters.sregion === "none"}
+              active={!!filters.smtn}
+              width="100%"
+              aria-label="上次去的地点"
+            >
+              <option value="">哪个地点都行</option>
+              {LOCATION_OPTIONS.filter(
+                (m) => !filters.sregion || m.region === filters.sregion
+              ).map((m) => (
+                <option key={m.value} value={m.value}>
+                  {m.value} · {m.label}
+                </option>
+              ))}
+            </PillSelect>
+            <PillSelect
+              key={`sstatus-${filters.sstatus}`}
+              name="sstatus"
+              defaultValue={filters.sstatus}
+              active={filters.sstatus !== "active"}
+              width="100%"
+              aria-label="挂牌状态"
+            >
+              {RESOURCE_STATUSES.map((st) => (
+                <option key={st} value={st}>
+                  {RESOURCE_STATUS_LABELS[st]}
+                </option>
+              ))}
+              <option value="all">全部挂牌</option>
+            </PillSelect>
+          </div>
+          {(filters.smtn || (filters.sregion && filters.sregion !== "none")) && (
+            <div style={{ fontSize: 11, color: "var(--text-faint)", marginTop: 6 }}>
+              还没排过的资源不受「上次去过」影响，一直显示
+            </div>
           )}
-        </div>
+        </CollapsibleFilters>
       </FilterForm>
-      </CollapsibleFilters>
 
       {resources.length === 0 ? (
         <p style={{ color: "var(--text-faint)", fontSize: 13 }}>
@@ -440,19 +469,29 @@ function ResourceGroup({
   const ordered = assigningOrder ? twoStarFirst(visible, (s: any) => isTwoStar(recommendations.get(s.id))) : visible;
 
   return (
-    <div style={{ marginBottom: 14 }}>
+    <div style={{ marginBottom: 10 }}>
+      {/* 分组标题滚的时候贴在清单顶上：一百多张男资源滚下去，还知道自己在哪一组 */}
       <div
         style={{
+          position: "sticky",
+          top: 0,
+          zIndex: 2,
+          background: "var(--bg)",
           fontSize: 12,
-          color: "var(--text-faint)",
-          marginBottom: 6,
+          color: "var(--text-muted)",
+          padding: "4px 2px 6px",
           display: "flex",
           justifyContent: "space-between",
+          alignItems: "baseline",
         }}
       >
-        <span>
-          {symbol} {title}（
-          {hiddenCount > 0 ? `${visible.length}/${list.length}` : list.length}）
+        <span style={{ display: "flex", alignItems: "baseline", gap: 6 }}>
+          <span style={{ fontWeight: 600 }}>
+            {symbol} {title}
+          </span>
+          <span style={{ color: "var(--text-faint)", fontVariantNumeric: "tabular-nums" }}>
+            {hiddenCount > 0 ? `${visible.length} / ${list.length}` : list.length}
+          </span>
         </span>
         {assigningOrder && gap > 0 && (
           <span style={{ display: "flex", gap: 6, alignItems: "baseline" }}>
@@ -471,7 +510,7 @@ function ResourceGroup({
         )}
       </div>
 
-      <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
         {visible.length === 0 && (
           <div style={{ fontSize: 12, color: "var(--text-faint)", padding: "2px 0" }}>
             没有能配的资源
@@ -519,11 +558,14 @@ function ResourceGroup({
           return (
             <div
               key={s.id}
+              // 一个资源一行、不再一张一个框（2026-12-11 用户嫌一摞框乱）：平时没边没底，
+              // 鼠标停上去浮一块底（.resource-row:hover），配给这单的那张留着绿框绿底
+              className="resource-row"
               style={{
-                border: `1px solid ${isAssigned ? "var(--st-complete-border)" : "var(--border)"}`,
-                borderRadius: 6,
-                padding: "8px 10px",
-                background: isAssigned ? "var(--assigned-tint)" : "var(--surface)",
+                border: `1px solid ${isAssigned ? "var(--st-complete-border)" : "transparent"}`,
+                borderRadius: 8,
+                padding: "6px 8px",
+                background: isAssigned ? "var(--assigned-tint)" : undefined,
                 // 右上角那块操作区要绝对定位（见下面 hasAction）
                 position: "relative",
                 // 可以拿起来拖到订单上分配（DragAssign）
@@ -786,15 +828,46 @@ function SearchBox({ value }: { value: string }) {
     if (el && document.activeElement !== el && el.value !== value) el.value = value;
   }, [value]);
   return (
-    <input
-      ref={ref}
-      name="q"
-      defaultValue={value}
-      placeholder="搜物主姓名"
-      // boxSizing 不能少：inputStyle 带 6px 内边距 + 1px 边框，<input> 默认按
-      // content-box 算，width:100% 会比下面那几个 <select>（浏览器默认 border-box）
-      // 宽出 14px，右边就对不齐了
-      style={{ ...inputStyle, width: "100%", boxSizing: "border-box" }}
-    />
+    <span style={{ position: "relative", display: "block" }}>
+      <input
+        ref={ref}
+        name="q"
+        defaultValue={value}
+        placeholder="搜物主姓名"
+        aria-label="搜物主姓名"
+        // 胶囊，跟底下那几个下拉（PillSelect）一个高度、一个圆角；左边是放大镜
+        className="resource-search"
+        style={{
+          width: "100%",
+          height: 28,
+          boxSizing: "border-box",
+          padding: "0 10px 0 28px",
+          borderRadius: 14,
+          border: "1px solid var(--border)",
+          background: "var(--surface-2)",
+          color: "var(--text)",
+          fontSize: 12,
+          outline: "none",
+        }}
+      />
+      <svg
+        aria-hidden
+        width="13"
+        height="13"
+        viewBox="0 0 16 16"
+        style={{ position: "absolute", left: 10, top: 7.5, pointerEvents: "none", color: "var(--text-faint)" }}
+      >
+        <circle cx="7" cy="7" r="4.5" fill="none" stroke="currentColor" strokeWidth="1.6" />
+        <path d="m10.5 10.5 3 3" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+      </svg>
+    </span>
   );
 }
+
+// 资源栏自己的几条样式（悬停、聚焦这些内联样式写不了的）。走 dangerouslySetInnerHTML，见 CLAUDE.md
+const PANEL_CSS = [
+  ".resource-row{transition:background-color .12s}",
+  ".resource-row:hover{background:var(--surface-2)}",
+  ".panel-icon-btn:hover{background:var(--surface-2)!important;color:var(--text)!important}",
+  ".resource-search:focus{border-color:var(--text-muted);background-color:var(--surface)}",
+].join("");
